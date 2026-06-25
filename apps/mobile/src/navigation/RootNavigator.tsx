@@ -374,7 +374,7 @@ export function RootNavigator(): React.JSX.Element {
     // Phone linked but no recent OTP → need re-verification
     if (!currentUser?.lastOtpAt) return true;
     const daysSinceOtp = (Date.now() - currentUser.lastOtpAt.getTime()) / (1000 * 60 * 60 * 24);
-    return daysSinceOtp > 30;
+    return daysSinceOtp > 180;
   })();
   // Lock the phone verification flow once entered — prevents race condition where
   // currentUser loads with a fresh lastOtpAt mid-flow and removes PhoneOTP from the stack.

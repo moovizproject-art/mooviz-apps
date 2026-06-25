@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User } from '../types';
 import { setAnalyticsUser, clearAnalyticsUser } from '../services/analytics';
 
-const SESSION_MAX_DAYS = 30;
+const SESSION_MAX_DAYS = 180;
 
 /** Safely convert a Firestore Timestamp (or Date) to a JS Date. Returns undefined on failure. */
 function safeToDate(val: unknown): Date | undefined {
@@ -117,7 +117,7 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
             const lastLogin = safeToDate(data?.lastLoginAt);
             if (lastLogin && !withinGrace) {
               const rememberMe = await AsyncStorage.getItem('@remember_me');
-              const maxDays = rememberMe === 'true' ? SESSION_MAX_DAYS : 1;
+              const maxDays = rememberMe === 'true' ? SESSION_MAX_DAYS : 30;
               const daysSinceLogin = (Date.now() - lastLogin.getTime()) / (1000 * 60 * 60 * 24);
               if (daysSinceLogin > maxDays) {
                 console.log('[useAuth] Session expired after', Math.floor(daysSinceLogin), 'days (max:', maxDays, ')');
