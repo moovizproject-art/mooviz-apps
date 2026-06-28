@@ -425,7 +425,7 @@ export function RootNavigator(): React.JSX.Element {
         </>
       ) : !currentUser ? (
         <Stack.Screen name="AuthStack" component={AuthStack} />
-      ) : (!currentUser.fullName || !currentUser.phone) && currentUser.migratedFrom ? (
+      ) : (!currentUser.fullName || !currentUser.phone) ? (
         <Stack.Screen name="CompleteProfile" component={withErrorBoundary(CompleteProfileScreen, 'CompleteProfile')} />
       ) : currentUser.migratedFrom && !currentUser.acceptedTermsAt ? (
         <Stack.Screen name="AcceptTerms" component={withErrorBoundary(AcceptTermsScreen, 'AcceptTerms')} />

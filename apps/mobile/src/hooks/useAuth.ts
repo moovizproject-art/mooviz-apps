@@ -176,7 +176,7 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
             } catch {}
             const autoProfile: Record<string, unknown> = {
               uid: fbUser.uid,
-              fullName: pendingReg.fullName || fbUser.displayName || '',
+              ...(pendingReg.fullName?.trim() ? { fullName: pendingReg.fullName.trim() } : fbUser.displayName ? { fullName: fbUser.displayName } : {}),
               email: pendingReg.email || fbUser.email || '',
               phone: pendingReg.phone || fbUser.phoneNumber || '',
               city: '',
