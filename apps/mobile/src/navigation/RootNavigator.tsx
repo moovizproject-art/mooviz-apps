@@ -365,6 +365,9 @@ export function RootNavigator(): React.JSX.Element {
   const needsEmailVerification = false;
   // Phone OTP required on every fresh login (2FA).
   // forceOtp is set by LoginScreen before signIn — immune to Firestore race conditions.
+  // Statuses that satisfy phone verification without ever setting lastOtpAt
+  // (skip flow, admin-created accounts, admin-cleared accounts).
+  const bypassStatuses = ['skipped', 'admin_created', 'admin_cleared'];
   const needsPhoneOtp = (() => {
     if (!firebaseUser) return false;
     // Fresh login → always require OTP
@@ -372,16 +375,25 @@ export function RootNavigator(): React.JSX.Element {
     // Phone not linked at all → need to link + verify
     if (!firebaseUser.phoneNumber) return true;
     // Phone linked but no recent OTP → need re-verification
-    if (!currentUser?.lastOtpAt) return true;
+    if (!currentUser?.lastOtpAt && !bypassStatuses.includes(currentUser?.phoneVerification?.status ?? '')) {
+      return true;
+    }
+    if (!currentUser?.lastOtpAt) return false;
     const daysSinceOtp = (Date.now() - currentUser.lastOtpAt.getTime()) / (1000 * 60 * 60 * 24);
     return daysSinceOtp > 180;
   })();
   // Lock the phone verification flow once entered — prevents race condition where
   // currentUser loads with a fresh lastOtpAt mid-flow and removes PhoneOTP from the stack.
-  // Release the lock only when verification is fully confirmed (phone linked + lastOtpAt written).
+  // Release the lock once verification is fully confirmed — either lastOtpAt was written
+  // (verified path) or the user landed on a bypass status (skip / admin-created / admin-cleared),
+  // which never sets lastOtpAt.
   if (needsPhoneOtp) {
     _phoneVerifLocked = true;
-  } else if (firebaseUser?.phoneNumber && currentUser?.lastOtpAt && !forceOtp) {
+  } else if (
+    firebaseUser?.phoneNumber &&
+    !forceOtp &&
+    (currentUser?.lastOtpAt || bypassStatuses.includes(currentUser?.phoneVerification?.status ?? ''))
+  ) {
     _phoneVerifLocked = false;
   }
   const needsPhoneVerification = needsPhoneOtp || _phoneVerifLocked;

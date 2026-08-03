@@ -156,6 +156,15 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
               autoCreated: data?.autoCreated || false,
               acceptedTermsAt: safeToDate(data?.acceptedTermsAt),
               lastOtpAt: safeToDate(data?.lastOtpAt),
+              phoneVerification: data?.phoneVerification
+                ? {
+                    status: data.phoneVerification.status,
+                    verifiedAt: safeToDate(data.phoneVerification.verifiedAt),
+                    skippedAt: safeToDate(data.phoneVerification.skippedAt),
+                    clearedBy: data.phoneVerification.clearedBy,
+                    clearedAt: safeToDate(data.phoneVerification.clearedAt),
+                  }
+                : undefined,
               createdAt: safeToDate(data?.createdAt) || new Date(),
               updatedAt: safeToDate(data?.updatedAt),
             });
@@ -386,6 +395,15 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
         autoCreated: data?.autoCreated || false,
         acceptedTermsAt: safeToDate(data?.acceptedTermsAt),
         lastOtpAt: safeToDate(data?.lastOtpAt),
+        phoneVerification: data?.phoneVerification
+          ? {
+              status: data.phoneVerification.status,
+              verifiedAt: safeToDate(data.phoneVerification.verifiedAt),
+              skippedAt: safeToDate(data.phoneVerification.skippedAt),
+              clearedBy: data.phoneVerification.clearedBy,
+              clearedAt: safeToDate(data.phoneVerification.clearedAt),
+            }
+          : undefined,
         createdAt: safeToDate(data?.createdAt) || new Date(),
         updatedAt: safeToDate(data?.updatedAt),
       });

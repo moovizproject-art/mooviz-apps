@@ -72,6 +72,13 @@ export interface User {
   autoCreated?: boolean;
   acceptedTermsAt?: Date;
   lastOtpAt?: Date;
+  phoneVerification?: {
+    status: 'verified' | 'skipped' | 'admin_created' | 'admin_cleared';
+    verifiedAt?: Date;
+    skippedAt?: Date;
+    clearedBy?: string;
+    clearedAt?: Date;
+  };
   createdAt: Date;
   updatedAt?: Date;
 }
