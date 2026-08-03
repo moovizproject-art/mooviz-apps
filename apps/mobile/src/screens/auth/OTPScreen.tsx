@@ -23,7 +23,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import { useAuth } from '../../hooks/useAuth';
-import { sendPhoneOTP, verifyAndLinkPhone, mapFirebaseAuthError, normalizePhoneNumber } from '../../services/auth';
+import { sendPhoneOTP, verifyAndLinkPhone, mapFirebaseAuthError, normalizePhoneNumber, confirmPhoneVerified, skipPhoneVerification } from '../../services/auth';
 import { VerificationStepper } from '../../components/VerificationStepper';
 import { CarAlert, useCarAlert } from '../../components/CarAlert';
 
@@ -115,6 +115,40 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
       setIsSending(false);
     }
   }, [phoneNumber, t, resendCount]);
+
+  const showSkipOption = resendCount >= 1 && resendTimer <= (RESEND_COOLDOWN_SECONDS - 60);
+
+  const handleSkipVerification = async (): Promise<void> => {
+    try {
+      setIsVerifying(true);
+      await skipPhoneVerification();
+      setForceOtp(false);
+      await refreshFirebaseUser();
+      await refreshUserDoc();
+      carAlert.show(
+        'info',
+        t('auth.phoneVerification'),
+        'ניתן להמשיך, אך תצטרך לאמת את הטלפון כדי לפרסם או לקבל משלוחים',
+      );
+    } catch (err: unknown) {
+      const firebaseError = err as { code?: string; message?: string };
+      setError(firebaseError.message || t('auth.otpError'));
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const confirmSkip = (): void => {
+    carAlert.show(
+      'info',
+      t('auth.phoneVerification'),
+      'להמשיך בלי אימות טלפון? לא תוכל לפרסם או לקבל משלוחים עד שנאמת אותך.',
+      [
+        { text: 'ביטול', style: 'cancel', onPress: () => carAlert.dismiss() },
+        { text: 'המשך בלי אימות', style: 'destructive', onPress: () => { carAlert.dismiss(); handleSkipVerification(); } },
+      ],
+    );
+  };
 
   useEffect(() => {
     if (!verificationId) {
@@ -209,6 +243,7 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
           phone: normalizePhoneNumber(phoneNumber),
         }).catch(() => {});
       }
+      confirmPhoneVerified().catch((e) => console.warn('[OTPScreen] confirmPhoneVerified failed (non-blocking):', e));
       // Clear forceOtp BEFORE refreshing — prevents re-render loop
       // (refreshUserDoc triggers navigator re-render; if forceOtp is still true,
       // navigator shows PhoneVerification again before alert is visible)
@@ -334,6 +369,13 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
               <TouchableOpacity onPress={() => sendOTP(true)} disabled={isSending}>
                 <Text style={[styles.resendLink, { color: colors.primary }]}>
                   {t('auth.resendCode')} ({MAX_RESENDS - resendCount})
+                </Text>
+              </TouchableOpacity>
+            )}
+            {showSkipOption && (
+              <TouchableOpacity onPress={confirmSkip} disabled={isVerifying} style={{ marginTop: 12 }}>
+                <Text style={[styles.wrongNumberText, { color: colors.textTertiary, textDecorationLine: 'underline' }]}>
+                  המשך בלי אימות
                 </Text>
               </TouchableOpacity>
             )}
