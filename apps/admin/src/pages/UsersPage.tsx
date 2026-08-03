@@ -41,13 +41,18 @@ export default function UsersPage() {
   const [createUserError, setCreateUserError] = useState<string | null>(null);
   const [createUserLoading, setCreateUserLoading] = useState(false);
 
+  function closeAndResetCreateUser() {
+    setShowCreateUser(false);
+    setCreateUserForm({ fullName: '', phone: '', city: '', role: 'sender' });
+    setCreateUserError(null);
+  }
+
   async function handleCreateUser() {
     setCreateUserLoading(true);
     setCreateUserError(null);
     try {
       await adminCreateUser(createUserForm);
-      setShowCreateUser(false);
-      setCreateUserForm({ fullName: '', phone: '', city: '', role: 'sender' });
+      closeAndResetCreateUser();
     } catch (err) {
       setCreateUserError(err instanceof Error ? err.message : 'Failed to create user');
     } finally {
@@ -262,7 +267,7 @@ export default function UsersPage() {
 
       <ConfirmDialog
         open={showCreateUser}
-        onClose={() => setShowCreateUser(false)}
+        onClose={closeAndResetCreateUser}
         onConfirm={handleCreateUser}
         title="Create User"
         message="Create a full account on behalf of a user who can't register themselves."
