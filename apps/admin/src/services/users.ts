@@ -14,7 +14,8 @@ import {
   DocumentSnapshot,
   Timestamp,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from './firebase';
 
 export type UserRole = 'sender' | 'driver' | 'both' | 'admin' | 'moderator';
 export type UserStatus = 'active' | 'suspended' | 'blocked' | 'pending_kyc';
@@ -213,6 +214,20 @@ export async function updateKycStatus(
     },
     timestamp: Timestamp.now(),
   });
+}
+
+export interface AdminCreateUserParams {
+  fullName: string;
+  phone: string;
+  city: string;
+  role: 'sender' | 'driver';
+}
+
+const adminCreateUserCallable = httpsCallable<AdminCreateUserParams, { success: boolean; uid: string }>(functions, 'adminCreateUser');
+
+export async function adminCreateUser(params: AdminCreateUserParams): Promise<string> {
+  const result = await adminCreateUserCallable(params);
+  return result.data.uid;
 }
 
 export async function approveKyc(userId: string, adminId?: string): Promise<void> {

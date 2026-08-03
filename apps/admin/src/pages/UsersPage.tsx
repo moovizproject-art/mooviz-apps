@@ -4,9 +4,10 @@ import { format } from 'date-fns';
 import CsvExport from '../components/CsvExport';
 import DataTable, { type Column } from '../components/DataTable';
 import UserAvatar from '../components/UserAvatar';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { useUsers } from '../hooks/useFirestore';
 import { useI18n } from '../i18n/I18nContext';
-import type { AppUser, UserRole, UserStatus, KycStatus } from '../services/users';
+import { adminCreateUser, type AppUser, type UserRole, type UserStatus, type KycStatus } from '../services/users';
 
 const kycBadgeClass: Record<KycStatus | 'none', string> = {
   none: 'bg-gray-100 text-gray-400',
@@ -35,6 +36,24 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('');
   const [kycFilter, setKycFilter] = useState<KycStatus | ''>('');
   const [phoneUnverifiedFilter, setPhoneUnverifiedFilter] = useState(false);
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [createUserForm, setCreateUserForm] = useState({ fullName: '', phone: '', city: '', role: 'sender' as 'sender' | 'driver' });
+  const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [createUserLoading, setCreateUserLoading] = useState(false);
+
+  async function handleCreateUser() {
+    setCreateUserLoading(true);
+    setCreateUserError(null);
+    try {
+      await adminCreateUser(createUserForm);
+      setShowCreateUser(false);
+      setCreateUserForm({ fullName: '', phone: '', city: '', role: 'sender' });
+    } catch (err) {
+      setCreateUserError(err instanceof Error ? err.message : 'Failed to create user');
+    } finally {
+      setCreateUserLoading(false);
+    }
+  }
 
   // Map the userType selection to actual query params
   const roleParam: UserRole | undefined =
@@ -133,9 +152,17 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">{t('users.title')}</h2>
-        <p className="mt-1 text-sm text-gray-500">{t('users.subtitle')}</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">{t('users.title')}</h2>
+          <p className="mt-1 text-sm text-gray-500">{t('users.subtitle')}</p>
+        </div>
+        <button
+          onClick={() => setShowCreateUser(true)}
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+        >
+          + Create User
+        </button>
       </div>
 
       {/* Filters */}
@@ -232,6 +259,47 @@ export default function UsersPage() {
         loading={isLoading}
         emptyMessage={t('users.noUsers')}
       />
+
+      <ConfirmDialog
+        open={showCreateUser}
+        onClose={() => setShowCreateUser(false)}
+        onConfirm={handleCreateUser}
+        title="Create User"
+        message="Create a full account on behalf of a user who can't register themselves."
+        confirmLabel="Create"
+        variant="info"
+        loading={createUserLoading}
+      >
+        <div className="space-y-3">
+          {createUserError && <p className="text-sm text-red-600">{createUserError}</p>}
+          <input
+            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+            placeholder="Full name"
+            value={createUserForm.fullName}
+            onChange={(e) => setCreateUserForm({ ...createUserForm, fullName: e.target.value })}
+          />
+          <input
+            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+            placeholder="+972501234567"
+            value={createUserForm.phone}
+            onChange={(e) => setCreateUserForm({ ...createUserForm, phone: e.target.value })}
+          />
+          <input
+            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+            placeholder="City"
+            value={createUserForm.city}
+            onChange={(e) => setCreateUserForm({ ...createUserForm, city: e.target.value })}
+          />
+          <select
+            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+            value={createUserForm.role}
+            onChange={(e) => setCreateUserForm({ ...createUserForm, role: e.target.value as 'sender' | 'driver' })}
+          >
+            <option value="sender">Sender</option>
+            <option value="driver">Driver</option>
+          </select>
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }
