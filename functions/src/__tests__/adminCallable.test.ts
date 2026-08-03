@@ -63,18 +63,24 @@ const ADMIN_AUTH = { uid: "admin-1", token: { email: "admin@mooviz.co.il" } };
 
 describe("adminCreateUser", () => {
   test("throws unauthenticated when no auth", async () => {
-    await expect(
-      callFunction(adminCreateUser, { data: {} })
-    ).rejects.toThrow(HttpsError);
+    try {
+      await callFunction(adminCreateUser, { data: {} });
+      fail("expected to throw");
+    } catch (err: any) {
+      expect(err.code).toBe("unauthenticated");
+    }
   });
 
   test("throws permission-denied for a non-admin caller", async () => {
-    await expect(
-      callFunction(adminCreateUser, {
+    try {
+      await callFunction(adminCreateUser, {
         auth: { uid: "user-1", token: { email: "notadmin@example.com" } },
         data: { fullName: "Test User", phone: "+972501234567", city: "Tel Aviv", role: "sender" },
-      })
-    ).rejects.toThrow(HttpsError);
+      });
+      fail("expected to throw");
+    } catch (err: any) {
+      expect(err.code).toBe("permission-denied");
+    }
   });
 
   test("throws invalid-argument for a non-E.164 phone", async () => {

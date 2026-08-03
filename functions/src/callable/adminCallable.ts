@@ -55,6 +55,11 @@ function stripRevisionSuffix(name: string): string {
   return name.replace(/-[a-z0-9]{8}$/, "");
 }
 
+/** Validate phone in E.164 format. Returns true if valid, false otherwise. */
+function isValidE164Phone(phone: unknown): boolean {
+  return typeof phone === "string" && /^\+[1-9]\d{6,14}$/.test(phone);
+}
+
 // ─── getLogs ─────────────────────────────────────────────────────────────────
 
 export const getLogs = onCall(async (request) => {
@@ -358,7 +363,7 @@ export const adminCreateUser = onCall(async (request) => {
   if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
     throw new HttpsError("invalid-argument", "fullName must be at least 2 characters");
   }
-  if (!phone || typeof phone !== "string" || !/^\+[1-9]\d{6,14}$/.test(phone)) {
+  if (!isValidE164Phone(phone)) {
     throw new HttpsError("invalid-argument", "phone must be in E.164 format (e.g., +972501234567)");
   }
   if (role !== "sender" && role !== "driver") {
