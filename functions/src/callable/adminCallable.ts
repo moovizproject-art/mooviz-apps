@@ -340,3 +340,69 @@ export const recordDeploy = onCall(async (request) => {
 
   return { ok: true };
 });
+
+// ─── adminCreateUser ───────────────────────────────────────────────────────
+
+/**
+ * Admin-only: create a full user account on behalf of someone who contacted
+ * support directly because they can't get the app working at all (can't
+ * register, can't receive OTP). Creates both the Firebase Auth user
+ * (phone-only, no password — admin hands the account to the user separately)
+ * and the Firestore profile, flagged admin_created.
+ */
+export const adminCreateUser = onCall(async (request) => {
+  await assertAdmin(request);
+
+  const { fullName, phone, city, role } = request.data ?? {};
+
+  if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
+    throw new HttpsError("invalid-argument", "fullName must be at least 2 characters");
+  }
+  if (!phone || typeof phone !== "string" || !/^\+[1-9]\d{6,14}$/.test(phone)) {
+    throw new HttpsError("invalid-argument", "phone must be in E.164 format (e.g., +972501234567)");
+  }
+  if (role !== "sender" && role !== "driver") {
+    throw new HttpsError("invalid-argument", "role must be 'sender' or 'driver'");
+  }
+
+  const phoneCheck = await db.collection("users").where("phone", "==", phone).limit(1).get();
+  if (!phoneCheck.empty) {
+    throw new HttpsError("already-exists", "Phone number already registered");
+  }
+
+  const authUser = await admin.auth().createUser({
+    phoneNumber: phone,
+    displayName: fullName.trim(),
+  });
+
+  const now = admin.firestore.Timestamp.now();
+
+  await db.collection("users").doc(authUser.uid).set({
+    uid: authUser.uid,
+    fullName: fullName.trim(),
+    phone,
+    city: typeof city === "string" ? city.trim() : "",
+    role,
+    activeMode: "client",
+    driverAvailable: false,
+    driverUnlocked: false,
+    profilePhotoURL: "",
+    kycDocumentURL: "",
+    kycStatus: "pending",
+    ratingAsDriver: { average: 0, count: 0 },
+    ratingAsSender: { average: 0, count: 0 },
+    completedDeliveries: 0,
+    status: "active",
+    fcmTokens: [],
+    location: { lat: 0, lng: 0, geohash: "" },
+    phoneVerification: {
+      status: "admin_created",
+    },
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  logger.info("adminCreateUser: account created", { adminUid: request.auth!.uid, newUid: authUser.uid });
+
+  return { success: true, uid: authUser.uid };
+});
