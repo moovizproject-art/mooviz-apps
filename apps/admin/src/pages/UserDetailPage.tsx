@@ -526,6 +526,17 @@ export default function UserDetailPage() {
         loading={actionLoading}
       />
 
+      <ConfirmDialog
+        open={activeAction === 'clear_phone_verification'}
+        onClose={() => setActiveAction(null)}
+        onConfirm={executeAction}
+        title="Clear Phone Verification"
+        message={`Clear phone verification for ${user.fullName || user.displayName}? They will be able to post/accept deliveries again without completing OTP.`}
+        confirmLabel="Clear Verification"
+        variant="info"
+        loading={actionLoading}
+      />
+
       {/* Delete User */}
       <ConfirmDialog
         open={activeAction === 'delete'}
