@@ -46,6 +46,9 @@ export const confirmPhoneVerified = onCall(async (request) => {
 /**
  * Self-only: mark the caller's own phone verification as skipped.
  * Used when a user can't receive the SMS OTP after at least one resend.
+ *
+ * Constraint: never downgrades a "verified" status. If already verified,
+ * returns success as a no-op (verification is irreversible).
  */
 export const skipPhoneVerification = onCall(async (request) => {
   const uid = request.auth?.uid;
@@ -57,6 +60,13 @@ export const skipPhoneVerification = onCall(async (request) => {
   const userDoc = await userRef.get();
   if (!userDoc.exists) {
     throw new HttpsError("not-found", "User profile not found");
+  }
+
+  // Do not downgrade verified status; it is irreversible
+  const currentStatus = userDoc.data()?.phoneVerification?.status;
+  if (currentStatus === "verified") {
+    logger.info("skipPhoneVerification: user already verified, skipping no-op", { uid });
+    return { success: true };
   }
 
   await userRef.update({

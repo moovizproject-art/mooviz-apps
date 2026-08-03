@@ -134,4 +134,17 @@ describe("skipPhoneVerification", () => {
       })
     );
   });
+
+  test("does not downgrade verified status; returns success as no-op", async () => {
+    mockDocGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ phoneVerification: { status: "verified" } }),
+    });
+    const result = await callFunction(skipPhoneVerification, {
+      auth: { uid: "user-1" },
+      data: {},
+    });
+    expect(result).toEqual({ success: true });
+    expect(mockDocUpdate).not.toHaveBeenCalled();
+  });
 });
