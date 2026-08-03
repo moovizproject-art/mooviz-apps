@@ -13,11 +13,12 @@ import {
   blockUser,
   reactivateUser,
   deleteUser,
+  clearPhoneVerification,
 } from '../services/users';
 import { getUserDeliveries, type Delivery } from '../services/deliveries';
 import { useQuery } from '@tanstack/react-query';
 
-type AdminAction = 'approve_kyc' | 'reject_kyc' | 'suspend' | 'block' | 'reactivate' | 'delete' | null;
+type AdminAction = 'approve_kyc' | 'reject_kyc' | 'suspend' | 'block' | 'reactivate' | 'delete' | 'clear_phone_verification' | null;
 
 export default function UserDetailPage() {
   const { userId } = useParams<{ userId: string }>();
@@ -63,6 +64,9 @@ export default function UserDetailPage() {
           break;
         case 'reactivate':
           await reactivateUser(userId, admin.uid);
+          break;
+        case 'clear_phone_verification':
+          await clearPhoneVerification(userId, admin.uid);
           break;
         case 'delete':
           await deleteUser(userId, admin.uid);
@@ -186,6 +190,14 @@ export default function UserDetailPage() {
                 className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
               >
                 Reactivate
+              </button>
+            )}
+            {user.phoneVerification?.status === 'skipped' && (
+              <button
+                onClick={() => setActiveAction('clear_phone_verification')}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Clear Phone Verification
               </button>
             )}
             <button
