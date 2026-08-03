@@ -272,6 +272,15 @@ describe("users collection", () => {
       );
     });
 
+    test("user cannot set phoneVerification directly", async () => {
+      const db = authedDb("user-1");
+      await assertFails(
+        updateDoc(doc(db, "users", "user-1"), {
+          phoneVerification: { status: "verified" },
+        })
+      );
+    });
+
     test("user cannot change rating fields", async () => {
       const db = authedDb("user-1");
       await assertFails(

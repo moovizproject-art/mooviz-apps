@@ -25,7 +25,8 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny(['role', 'status', 'driverUnlocked',
                  'profilePhotoPath', 'profilePhotoUpdatedAt',
-                 'ratingAsDriver', 'ratingAsSender', 'completedDeliveries']);
+                 'ratingAsDriver', 'ratingAsSender', 'completedDeliveries',
+                 'phoneVerification']);
     }
 
     // Clients can only set kycStatus to 'pending' (admin/CF sets approved/rejected)
