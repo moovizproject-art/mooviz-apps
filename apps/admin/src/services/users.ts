@@ -34,6 +34,7 @@ export interface AppUser {
   kycDocumentURL: string | null;
   kycIdURL: string | null;
   kycRejectionReason: string | null;
+  phoneVerification: { status: string; skippedAt?: Timestamp } | null;
   driverUnlocked: boolean;
   profilePhotoURL: string | null;
   photoURL: string | null;
@@ -87,6 +88,7 @@ function normalizeUser(docSnap: DocumentSnapshot): AppUser {
     kycDocumentURL: data.kycDocumentURL || null,
     kycIdURL: data.kycIdURL || null,
     kycRejectionReason: data.kycRejectionReason ?? null,
+    phoneVerification: data.phoneVerification ?? null,
     driverUnlocked: data.driverUnlocked ?? false,
     profilePhotoURL: data.profilePhotoURL ?? null,
     photoURL: data.profilePhotoURL ?? data.photoURL ?? null,
@@ -214,6 +216,25 @@ export async function approveKyc(userId: string, adminId?: string): Promise<void
 
 export async function rejectKyc(userId: string, reason: string, adminId?: string): Promise<void> {
   await updateKycStatus(userId, 'rejected', adminId ?? 'system', reason);
+}
+
+export async function clearPhoneVerification(userId: string, adminId: string): Promise<void> {
+  await updateDoc(doc(db, 'users', userId), {
+    phoneVerification: {
+      status: 'admin_cleared',
+      clearedBy: adminId,
+      clearedAt: Timestamp.now(),
+    },
+    updatedAt: Timestamp.now(),
+  });
+
+  await addDoc(collection(db, 'adminActions'), {
+    adminId,
+    action: 'phone_verification_cleared',
+    targetUserId: userId,
+    details: {},
+    timestamp: Timestamp.now(),
+  });
 }
 
 export async function suspendUser(userId: string, reason: string, adminId?: string): Promise<void> {
