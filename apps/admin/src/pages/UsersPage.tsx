@@ -34,6 +34,7 @@ export default function UsersPage() {
   const [userTypeFilter, setUserTypeFilter] = useState<UserTypeFilter>('');
   const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('');
   const [kycFilter, setKycFilter] = useState<KycStatus | ''>('');
+  const [phoneUnverifiedFilter, setPhoneUnverifiedFilter] = useState(false);
 
   // Map the userType selection to actual query params
   const roleParam: UserRole | undefined =
@@ -47,6 +48,7 @@ export default function UsersPage() {
     status: statusFilter || undefined,
     kycStatus: kycStatusParam,
     driverUnlocked: driverUnlockedParam,
+    phoneUnverified: phoneUnverifiedFilter || undefined,
   });
 
   const columns: Column<AppUser>[] = [
@@ -87,6 +89,11 @@ export default function UsersPage() {
           {user.driverUnlocked && (
             <span className="inline-flex rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700">
               נהג ✓
+            </span>
+          )}
+          {user.phoneVerification?.status === 'skipped' && (
+            <span className="inline-flex rounded-full px-2 py-0.5 text-xs font-medium bg-orange-100 text-orange-700">
+              טלפון לא מאומת
             </span>
           )}
           <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -174,12 +181,22 @@ export default function UsersPage() {
           </select>
         )}
 
-        {(userTypeFilter || statusFilter || kycFilter) && (
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={phoneUnverifiedFilter}
+            onChange={(e) => setPhoneUnverifiedFilter(e.target.checked)}
+          />
+          טלפון לא מאומת
+        </label>
+
+        {(userTypeFilter || statusFilter || kycFilter || phoneUnverifiedFilter) && (
           <button
             onClick={() => {
               setUserTypeFilter('');
               setStatusFilter('');
               setKycFilter('');
+              setPhoneUnverifiedFilter(false);
             }}
             className="rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
           >

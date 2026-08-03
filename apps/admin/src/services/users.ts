@@ -57,6 +57,8 @@ export interface UsersQueryParams {
   kycSubmitted?: boolean;
   /** When true, only return driverUnlocked=true users */
   driverUnlocked?: boolean;
+  /** When true, only return users with phoneVerification.status === 'skipped' */
+  phoneUnverified?: boolean;
   search?: string;
   pageSize?: number;
   lastDoc?: DocumentSnapshot;
@@ -134,6 +136,9 @@ export async function getUsers(params: UsersQueryParams = {}): Promise<{
   }
   if (params.driverUnlocked) {
     users = users.filter((u) => u.driverUnlocked);
+  }
+  if (params.phoneUnverified) {
+    users = users.filter((u) => u.phoneVerification?.status === 'skipped');
   }
   const lastDocSnap = snapshot.docs[snapshot.docs.length - 1] ?? null;
 
