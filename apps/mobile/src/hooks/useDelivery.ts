@@ -77,6 +77,11 @@ function mapCallableError(err: unknown): string {
     'cancelled': 'הבקשה בוטלה.',
   };
 
+  const details = raw?.details as { reason?: string } | undefined;
+  if (details?.reason === 'phone_unverified') {
+    return 'יש לאמת את מספר הטלפון שלך כדי להמשיך. ניתן לאמת מחדש בהגדרות.';
+  }
+
   // Check code field (e.g. "functions/unauthenticated" or "unauthenticated")
   for (const [key, hebrew] of Object.entries(hebrewErrors)) {
     if (code.includes(key) || msg.includes(key)) return hebrew;
