@@ -42,9 +42,15 @@ export {
 export { reviewKYC } from "./callable/kycCallable";
 
 export {
+  confirmPhoneVerified,
+  skipPhoneVerification,
+} from "./callable/phoneVerificationCallable";
+
+export {
   getLogs,
   getSystemVersions,
   recordDeploy,
+  adminCreateUser,
 } from "./callable/adminCallable";
 
 export {
