@@ -80,3 +80,6 @@ scripts/
 serviceAccountKey*.json
 google-services.json
 GoogleService-Info.plist
+
+# Local git worktrees (superpowers subagent-driven-development)
+.worktrees/
