@@ -359,6 +359,49 @@ describe("assertUserRole", () => {
     const result = await assertUserRole(db, "user-1", "sender");
     expect(result).toBeTruthy();
   });
+
+  test("throws failed-precondition when phoneVerification is skipped", async () => {
+    const db = mockFirestore({
+      role: "sender",
+      activeMode: "client",
+      phoneVerification: { status: "skipped" },
+    });
+    await expect(assertUserRole(db, "user-1", "sender")).rejects.toThrow(
+      HttpsError
+    );
+    try {
+      await assertUserRole(db, "user-1", "sender");
+    } catch (err: any) {
+      expect(err.code).toBe("failed-precondition");
+      expect(err.details).toEqual({ reason: "phone_unverified" });
+    }
+  });
+
+  test("allows access when phoneVerification is verified", async () => {
+    const db = mockFirestore({
+      role: "sender",
+      activeMode: "client",
+      phoneVerification: { status: "verified" },
+    });
+    const result = await assertUserRole(db, "user-1", "sender");
+    expect(result).toBeTruthy();
+  });
+
+  test("allows access when phoneVerification is admin_cleared", async () => {
+    const db = mockFirestore({
+      role: "sender",
+      activeMode: "client",
+      phoneVerification: { status: "admin_cleared" },
+    });
+    const result = await assertUserRole(db, "user-1", "sender");
+    expect(result).toBeTruthy();
+  });
+
+  test("allows access when phoneVerification field is entirely absent (grandfathered)", async () => {
+    const db = mockFirestore({ role: "sender", activeMode: "client" });
+    const result = await assertUserRole(db, "user-1", "sender");
+    expect(result).toBeTruthy();
+  });
 });
 
 // ===========================

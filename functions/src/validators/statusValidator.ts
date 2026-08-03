@@ -99,6 +99,17 @@ export async function assertUserRole(
     );
   }
 
+  // Block delivery actions for users who skipped phone verification — they
+  // can browse but not post/accept until an admin clears them or they
+  // complete real OTP verification via confirmPhoneVerified.
+  if (userData.phoneVerification?.status === "skipped") {
+    throw new HttpsError(
+      "failed-precondition",
+      "יש לאמת את מספר הטלפון שלך כדי להמשיך. ניתן לאמת מחדש בהגדרות.",
+      { reason: "phone_unverified" }
+    );
+  }
+
   const role = userData.role ?? "sender";
   const activeMode = userData.activeMode ?? "client";
 
