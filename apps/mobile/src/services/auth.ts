@@ -5,6 +5,7 @@
 import { Platform, NativeModules } from 'react-native';
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
+import functions from '@react-native-firebase/functions';
 // messaging import removed — not currently used
 
 /** Detect iOS Simulator — verifyPhoneNumber crashes without APNs */
@@ -266,6 +267,23 @@ export async function verifyAndLinkPhone(
   } catch (err: unknown) {
     throw sanitizeFirebaseError(err);
   }
+}
+
+/**
+ * Confirm phone verification server-side, right after a successful
+ * verifyAndLinkPhone. Uses the Firebase Auth ID token's phone_number claim
+ * as proof — see functions/src/callable/phoneVerificationCallable.ts.
+ */
+export async function confirmPhoneVerified(): Promise<void> {
+  await functions().httpsCallable('confirmPhoneVerified')();
+}
+
+/**
+ * Mark the current user's phone verification as skipped. Used when the
+ * user can't receive the SMS OTP after at least one resend.
+ */
+export async function skipPhoneVerification(): Promise<void> {
+  await functions().httpsCallable('skipPhoneVerification')();
 }
 
 // ──────────────────────────────────────────────
