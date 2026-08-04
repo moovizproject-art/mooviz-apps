@@ -37,22 +37,31 @@ export default function UsersPage() {
   const [kycFilter, setKycFilter] = useState<KycStatus | ''>('');
   const [phoneUnverifiedFilter, setPhoneUnverifiedFilter] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
-  const [createUserForm, setCreateUserForm] = useState({ fullName: '', phone: '', city: '', role: 'sender' as 'sender' | 'driver' });
+  const [createUserForm, setCreateUserForm] = useState({ fullName: '', email: '', phone: '', city: '', role: 'sender' as 'sender' | 'driver' });
   const [createUserError, setCreateUserError] = useState<string | null>(null);
   const [createUserLoading, setCreateUserLoading] = useState(false);
+  // Set after a successful create — keeps the dialog open so the admin can read
+  // and copy the temporary password before it's gone (it is never retrievable later).
+  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; tempPassword: string } | null>(null);
 
   function closeAndResetCreateUser() {
     setShowCreateUser(false);
-    setCreateUserForm({ fullName: '', phone: '', city: '', role: 'sender' });
+    setCreateUserForm({ fullName: '', email: '', phone: '', city: '', role: 'sender' });
     setCreateUserError(null);
+    setCreatedCredentials(null);
   }
 
   async function handleCreateUser() {
+    // Second click (after success) is the "Done" acknowledgement — close and reset.
+    if (createdCredentials) {
+      closeAndResetCreateUser();
+      return;
+    }
     setCreateUserLoading(true);
     setCreateUserError(null);
     try {
-      await adminCreateUser(createUserForm);
-      closeAndResetCreateUser();
+      const { tempPassword } = await adminCreateUser(createUserForm);
+      setCreatedCredentials({ email: createUserForm.email.trim(), tempPassword });
     } catch (err) {
       setCreateUserError(err instanceof Error ? err.message : 'Failed to create user');
     } finally {
@@ -269,41 +278,80 @@ export default function UsersPage() {
         open={showCreateUser}
         onClose={closeAndResetCreateUser}
         onConfirm={handleCreateUser}
-        title="Create User"
-        message="Create a full account on behalf of a user who can't register themselves."
-        confirmLabel="Create"
+        title={createdCredentials ? 'User Created' : 'Create User'}
+        message={
+          createdCredentials
+            ? 'Share these sign-in details with the user. The temporary password is shown only once.'
+            : "Create a full account on behalf of a user who can't register themselves."
+        }
+        confirmLabel={createdCredentials ? 'Done' : 'Create'}
+        cancelLabel={createdCredentials ? 'Close' : 'Cancel'}
         variant="info"
         loading={createUserLoading}
       >
-        <div className="space-y-3">
-          {createUserError && <p className="text-sm text-red-600">{createUserError}</p>}
-          <input
-            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            placeholder="Full name"
-            value={createUserForm.fullName}
-            onChange={(e) => setCreateUserForm({ ...createUserForm, fullName: e.target.value })}
-          />
-          <input
-            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            placeholder="+972501234567"
-            value={createUserForm.phone}
-            onChange={(e) => setCreateUserForm({ ...createUserForm, phone: e.target.value })}
-          />
-          <input
-            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            placeholder="City"
-            value={createUserForm.city}
-            onChange={(e) => setCreateUserForm({ ...createUserForm, city: e.target.value })}
-          />
-          <select
-            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            value={createUserForm.role}
-            onChange={(e) => setCreateUserForm({ ...createUserForm, role: e.target.value as 'sender' | 'driver' })}
-          >
-            <option value="sender">Sender</option>
-            <option value="driver">Driver</option>
-          </select>
-        </div>
+        {createdCredentials ? (
+          <div className="mt-3 space-y-2 rounded border border-green-300 bg-green-50 p-3">
+            <p className="text-sm text-gray-700">
+              Email: <span className="font-mono font-semibold">{createdCredentials.email}</span>
+            </p>
+            <p className="text-sm text-gray-700">
+              Temporary password:{' '}
+              <span className="select-all font-mono font-semibold">{createdCredentials.tempPassword}</span>
+            </p>
+            <button
+              type="button"
+              className="rounded border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              onClick={() =>
+                navigator.clipboard?.writeText(
+                  `${createdCredentials.email} / ${createdCredentials.tempPassword}`,
+                )
+              }
+            >
+              Copy
+            </button>
+            <p className="text-xs text-gray-600">
+              Send this to the user by phone or WhatsApp — they sign in with email + password and can
+              change it afterwards.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {createUserError && <p className="text-sm text-red-600">{createUserError}</p>}
+            <input
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              placeholder="Full name"
+              value={createUserForm.fullName}
+              onChange={(e) => setCreateUserForm({ ...createUserForm, fullName: e.target.value })}
+            />
+            <input
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              type="email"
+              placeholder="Email"
+              value={createUserForm.email}
+              onChange={(e) => setCreateUserForm({ ...createUserForm, email: e.target.value })}
+            />
+            <input
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              placeholder="+972501234567"
+              value={createUserForm.phone}
+              onChange={(e) => setCreateUserForm({ ...createUserForm, phone: e.target.value })}
+            />
+            <input
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              placeholder="City"
+              value={createUserForm.city}
+              onChange={(e) => setCreateUserForm({ ...createUserForm, city: e.target.value })}
+            />
+            <select
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              value={createUserForm.role}
+              onChange={(e) => setCreateUserForm({ ...createUserForm, role: e.target.value as 'sender' | 'driver' })}
+            >
+              <option value="sender">Sender</option>
+              <option value="driver">Driver</option>
+            </select>
+          </div>
+        )}
       </ConfirmDialog>
     </div>
   );

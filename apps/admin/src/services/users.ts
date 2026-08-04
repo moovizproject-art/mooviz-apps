@@ -218,16 +218,27 @@ export async function updateKycStatus(
 
 export interface AdminCreateUserParams {
   fullName: string;
+  email: string;
   phone: string;
   city: string;
   role: 'sender' | 'driver';
 }
 
-const adminCreateUserCallable = httpsCallable<AdminCreateUserParams, { success: boolean; uid: string }>(functions, 'adminCreateUser');
+const adminCreateUserCallable = httpsCallable<
+  AdminCreateUserParams,
+  { success: boolean; uid: string; tempPassword: string }
+>(functions, 'adminCreateUser');
 
-export async function adminCreateUser(params: AdminCreateUserParams): Promise<string> {
+/**
+ * Creates the account server-side and returns the generated temporary password.
+ * The admin must relay it to the user out-of-band — email+password is the app's
+ * only sign-in path, so without it the account is unusable.
+ */
+export async function adminCreateUser(
+  params: AdminCreateUserParams,
+): Promise<{ uid: string; tempPassword: string }> {
   const result = await adminCreateUserCallable(params);
-  return result.data.uid;
+  return { uid: result.data.uid, tempPassword: result.data.tempPassword };
 }
 
 export async function approveKyc(userId: string, adminId?: string): Promise<void> {

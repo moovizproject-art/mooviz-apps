@@ -1,3 +1,4 @@
+import * as crypto from "crypto";
 import * as admin from "firebase-admin";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { Logging } from "@google-cloud/logging";
@@ -58,6 +59,22 @@ function stripRevisionSuffix(name: string): string {
 /** Validate phone in E.164 format. Returns true if valid, false otherwise. */
 function isValidE164Phone(phone: unknown): boolean {
   return typeof phone === "string" && /^\+[1-9]\d{6,14}$/.test(phone);
+}
+
+/**
+ * Generate a crypto-random temporary password (12 chars, base32-ish alphabet
+ * excluding easily-confused characters) prefixed so it reads as temporary.
+ * The admin relays this to the user out-of-band (phone/WhatsApp); the user
+ * signs in with email + this password and can change it afterwards.
+ */
+function generateTempPassword(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789abcdefghijkmnpqrstuvwxyz";
+  const bytes = crypto.randomBytes(12);
+  let out = "";
+  for (let i = 0; i < 12; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return `Tmp-${out}`;
 }
 
 // ─── getLogs ─────────────────────────────────────────────────────────────────
@@ -351,17 +368,25 @@ export const recordDeploy = onCall(async (request) => {
 /**
  * Admin-only: create a full user account on behalf of someone who contacted
  * support directly because they can't get the app working at all (can't
- * register, can't receive OTP). Creates both the Firebase Auth user
- * (phone-only, no password — admin hands the account to the user separately)
- * and the Firestore profile, flagged admin_created.
+ * register, can't receive OTP). Creates both the Firebase Auth user and the
+ * Firestore profile, flagged admin_created.
+ *
+ * The account is created with email + a server-generated temporary password
+ * because email+password is the app's ONLY sign-in path (LoginScreen →
+ * signInWithEmailAndPassword) — a phone-only Auth user could never log in.
+ * The temp password is returned to the admin, who relays it to the user
+ * out-of-band (phone/WhatsApp).
  */
 export const adminCreateUser = onCall(async (request) => {
   await assertAdmin(request);
 
-  const { fullName, phone, city, role } = request.data ?? {};
+  const { fullName, email, phone, city, role } = request.data ?? {};
 
   if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
     throw new HttpsError("invalid-argument", "fullName must be at least 2 characters");
+  }
+  if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    throw new HttpsError("invalid-argument", "email must be a valid email address");
   }
   if (!isValidE164Phone(phone)) {
     throw new HttpsError("invalid-argument", "phone must be in E.164 format (e.g., +972501234567)");
@@ -370,44 +395,85 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "role must be 'sender' or 'driver'");
   }
 
+  const normalizedEmail = email.trim();
+
   const phoneCheck = await db.collection("users").where("phone", "==", phone).limit(1).get();
   if (!phoneCheck.empty) {
     throw new HttpsError("already-exists", "Phone number already registered");
   }
 
-  const authUser = await admin.auth().createUser({
-    phoneNumber: phone,
-    displayName: fullName.trim(),
-  });
+  const tempPassword = generateTempPassword();
+
+  let authUser: admin.auth.UserRecord;
+  try {
+    authUser = await admin.auth().createUser({
+      email: normalizedEmail,
+      password: tempPassword,
+      phoneNumber: phone,
+      displayName: fullName.trim(),
+    });
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === "auth/email-already-exists") {
+      throw new HttpsError("already-exists", "Email already registered");
+    }
+    if (code === "auth/phone-number-already-exists") {
+      throw new HttpsError("already-exists", "Phone number already registered");
+    }
+    throw err;
+  }
 
   const now = admin.firestore.Timestamp.now();
 
-  await db.collection("users").doc(authUser.uid).set({
-    uid: authUser.uid,
-    fullName: fullName.trim(),
-    phone,
-    city: typeof city === "string" ? city.trim() : "",
-    role,
-    activeMode: "client",
-    driverAvailable: false,
-    driverUnlocked: false,
-    profilePhotoURL: "",
-    kycDocumentURL: "",
-    kycStatus: "pending",
-    ratingAsDriver: { average: 0, count: 0 },
-    ratingAsSender: { average: 0, count: 0 },
-    completedDeliveries: 0,
-    status: "active",
-    fcmTokens: [],
-    location: { lat: 0, lng: 0, geohash: "" },
-    phoneVerification: {
-      status: "admin_created",
-    },
-    createdAt: now,
-    updatedAt: now,
+  try {
+    await db.collection("users").doc(authUser.uid).set({
+      uid: authUser.uid,
+      fullName: fullName.trim(),
+      email: normalizedEmail,
+      phone,
+      city: typeof city === "string" ? city.trim() : "",
+      role,
+      activeMode: "client",
+      driverAvailable: false,
+      driverUnlocked: false,
+      profilePhotoURL: "",
+      kycDocumentURL: "",
+      kycStatus: "pending",
+      ratingAsDriver: { average: 0, count: 0 },
+      ratingAsSender: { average: 0, count: 0 },
+      completedDeliveries: 0,
+      status: "active",
+      fcmTokens: [],
+      location: { lat: 0, lng: 0, geohash: "" },
+      phoneVerification: {
+        status: "admin_created",
+      },
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (writeErr: unknown) {
+    // Roll back the Auth user so a partial failure doesn't permanently consume
+    // the phone number / email for the real user's later self-registration.
+    try {
+      await admin.auth().deleteUser(authUser.uid);
+    } catch (cleanupErr: unknown) {
+      logger.warn(
+        "adminCreateUser: Auth rollback failed — orphaned Auth record needs manual cleanup",
+        { uid: authUser.uid, error: String(cleanupErr) }
+      );
+    }
+    throw writeErr;
+  }
+
+  await db.collection("adminActions").add({
+    adminId: request.auth!.uid,
+    action: "admin_create_user",
+    targetUserId: authUser.uid,
+    details: { role },
+    timestamp: now,
   });
 
   logger.info("adminCreateUser: account created", { adminUid: request.auth!.uid, newUid: authUser.uid });
 
-  return { success: true, uid: authUser.uid };
+  return { success: true, uid: authUser.uid, tempPassword };
 });
