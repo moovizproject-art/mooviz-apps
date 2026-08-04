@@ -500,12 +500,13 @@
   <ol>
     <li><a href="#executive-summary">Executive Summary</a></li>
     <li><a href="#production-hardening" style="color:#22C55E;font-weight:700;">Production Hardening v1.2.0 (14 items fixed)</a></li>
+    <li><a href="#otp-resilience" style="color:#22C55E;font-weight:700;">OTP Resilience &amp; Admin Tooling v1.0.17 (NEW &mdash; live on prod)</a></li>
     <li><a href="#technology-stack">Technology Stack</a></li>
     <li><a href="#architecture">Architecture Overview</a></li>
     <li><a href="#directory-structure">Directory Structure</a></li>
     <li><a href="#data-model">Data Model (Firestore Collections)</a></li>
     <li><a href="#state-machine">Delivery Status State Machine</a></li>
-    <li><a href="#cloud-functions">Cloud Functions (26 Total)</a></li>
+    <li><a href="#cloud-functions">Cloud Functions (29 Total)</a></li>
     <li><a href="#push-notifications">Push Notifications (8 Events)</a></li>
     <li><a href="#security">Security</a></li>
     <li><a href="#mobile-screens">Mobile App Screens (22 Total)</a></li>
@@ -643,6 +644,46 @@
     <tr><td>14</td><td>No in-app reporting &mdash; ReportModal component, 5 issue types HE+EN</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
   </tbody>
 </table>
+
+
+<!-- ==================== OTP RESILIENCE & ADMIN TOOLING ==================== -->
+<div class="page-break"></div>
+
+<div class="header-bar" style="margin: 0 -24px;">
+  <div class="header-inner">
+    <img src="../images/mooviz-logo.jpg" alt="MOOVIZ" class="header-logo">
+    <span class="header-title">OTP Resilience &amp; Admin Tooling</span>
+    <img src="../images/kal-logo.png" alt="KAL Solutions" class="header-logo-right">
+  </div>
+</div>
+
+<h1 class="section-title" id="otp-resilience">OTP Resilience &amp; Admin Tooling <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">LIVE v1.0.17</span></h1>
+
+<p>Users were unable to complete phone verification when SMS delivery failed, with no fallback and no admin recourse. This release adds a self-serve escape hatch plus admin tooling, while keeping phone verification meaningful as an anti-abuse signal rather than dropping it entirely.</p>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>Item</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>Self-serve &quot;continue without verification&quot; &mdash; appears on the OTP screen after 1 resend + ~60s with no code received</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>2</td><td>Server-validated verification &mdash; <code>confirmPhoneVerified</code> checks the Firebase Auth ID token's <code>phone_number</code> claim, unforgeable by the client</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>3</td><td>Skipped users blocked from posting/accepting deliveries until cleared &mdash; enforced server-side in <code>createDelivery</code> / <code>expressInterest</code>; all existing users grandfathered as verified, zero impact to current accounts</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>4</td><td>Admin can clear a stuck/skipped user from their detail page &mdash; immediately unblocks posting/accepting</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>5</td><td>Admin can create a full account (email + phone + server-generated temp password) for a user who can't get the app working at all</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>6</td><td>Users list filter + badge for skipped-verification accounts, for admin triage</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+    <tr><td>7</td><td>Firestore rules test suite (82 tests) was silently non-functional due to a dependency/config bug &mdash; fixed, now runs on every change</td><td style="color:#22C55E;font-weight:700;">&#10003; Fixed</td></tr>
+  </tbody>
+</table>
+
+<p style="margin-top:16px;"><strong>Deployment status:</strong> Backend (Cloud Functions + Firestore rules) is live on <code>mooviz-prod</code> as of this release. The mobile-side skip button reaches end users only once this app version (1.0.17+) is installed on their device via the app store &mdash; users on older app versions see no change in behavior.</p>
+
+<p><strong>Known follow-up work (not blocking this release):</strong></p>
+<ul>
+  <li>No in-app &quot;verify phone later&quot; entry point yet for a user who already skipped &mdash; today only an admin can clear them.</li>
+  <li>Two admin-permission checks currently exist in parallel (Firestore role vs. a function-level allowlist) &mdash; an admin with panel access is not automatically allowed to use every admin action. Support staff need explicit allowlisting for account-creation actions.</li>
+  <li>Root cause of the underlying SMS delivery failures is still under investigation &mdash; this release is a resilience/fallback mechanism, not a fix for SMS delivery itself.</li>
+</ul>
 
 
 <!-- ==================== 2. TECHNOLOGY STACK ==================== -->
@@ -827,7 +868,7 @@
 
 <h3>Tier 2: Cloud Functions (Serverless Backend)</h3>
 <ul>
-  <li><strong>Callable Functions (22):</strong> HTTPS-callable endpoints for all user actions (create delivery, express interest, confirm pickup, etc.). Each validates authentication, role-based access control (RBAC), and state machine transitions server-side.</li>
+  <li><strong>Callable Functions (25):</strong> HTTPS-callable endpoints for all user actions (create delivery, express interest, confirm pickup, etc.). Each validates authentication, role-based access control (RBAC), and state machine transitions server-side.</li>
   <li><strong>Firestore Triggers (3):</strong> React to document changes &mdash; send push notifications on status transitions, handle user creation defaults, and KYC status change events.</li>
   <li><strong>Scheduled Functions (4):</strong> Cron jobs for timeout cleanup (72h stale deliveries), selection timeout (15min), chat auto-close (12h inactive), and notification radius expansion (5min intervals).</li>
   <li>All functions use Firestore transactions for atomic state mutations, preventing race conditions.</li>
@@ -1048,6 +1089,7 @@ Admin Dashboard (React SPA)
     <tr><td>kycDocumentURL</td><td>string</td><td>Cloud Storage URL for KYC driver's license document</td></tr>
     <tr><td>kycIdURL</td><td>string?</td><td>Cloud Storage URL for KYC ID document</td></tr>
     <tr><td>kycStatus</td><td>"pending" | "approved" | "rejected"</td><td>KYC verification status (admin-controlled)</td></tr>
+    <tr><td>phoneVerification</td><td>{ status, verifiedAt?, skippedAt?, clearedBy?, clearedAt? }?</td><td>Server-validated phone verification state. Missing field = grandfathered as verified (accounts predating v1.0.17). <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">NEW v1.0.17</span></td></tr>
     <tr><td>ratingAsDriver</td><td>{ average: number, count: number }</td><td>Aggregate rating when acting as driver</td></tr>
     <tr><td>ratingAsSender</td><td>{ average: number, count: number }</td><td>Aggregate rating when acting as sender</td></tr>
     <tr><td>completedDeliveries</td><td>number</td><td>Total completed deliveries count</td></tr>
@@ -1352,13 +1394,13 @@ Admin Dashboard (React SPA)
   </div>
 </div>
 
-<h1 class="section-title" id="cloud-functions">7. Cloud Functions (26 Total)</h1>
+<h1 class="section-title" id="cloud-functions">7. Cloud Functions (29 Total)</h1>
 
 <p>
   All Cloud Functions are written in TypeScript, running on Node 18 (Gen 2). Callable functions require Firebase Auth and validate RBAC. All status mutations use Firestore transactions.
 </p>
 
-<h2>7.1 &nbsp; Callable Functions (22)</h2>
+<h2>7.1 &nbsp; Callable Functions (25)</h2>
 
 <h3>deliveryCallable.ts &mdash; Delivery Lifecycle (15 functions)</h3>
 
@@ -1430,6 +1472,29 @@ Admin Dashboard (React SPA)
   <tbody>
     <tr><td><code>uploadProfilePhoto</code></td><td>Auth'd User</td><td>Handles profile photo upload with server-side validation (size, type).</td></tr>
     <tr><td><code>getAuthorizedPhoto</code></td><td>Auth'd User</td><td>Generates time-limited signed URL for accessing protected photos (KYC docs, proof photos).</td></tr>
+  </tbody>
+</table>
+
+<h3>phoneVerificationCallable.ts &mdash; Phone Verification (2 functions) <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">NEW v1.0.17</span></h3>
+
+<table>
+  <thead>
+    <tr><th>Function</th><th>Actor</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>confirmPhoneVerified</code></td><td>Auth'd User</td><td>Called right after a successful real OTP verification. Validates the caller's ID token <code>phone_number</code> claim against the profile phone before marking <code>phoneVerification.status</code> as <code>verified</code> &mdash; server-side proof, never client-asserted.</td></tr>
+    <tr><td><code>skipPhoneVerification</code></td><td>Auth'd User</td><td>Self-only. Marks the caller's own <code>phoneVerification.status</code> as <code>skipped</code> when they can't complete OTP. No-ops (never downgrades) if the caller is already verified, admin-cleared, admin-created, or has real prior OTP history.</td></tr>
+  </tbody>
+</table>
+
+<h3>adminCallable.ts &mdash; Admin Account Creation (1 function shown) <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">NEW v1.0.17</span></h3>
+
+<table>
+  <thead>
+    <tr><th>Function</th><th>Actor</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>adminCreateUser</code></td><td>Admin</td><td>Creates a full account (email + phone + server-generated temp password) on behalf of a user who can't get the app working at all. Rolls back the Auth user if the Firestore write fails.</td></tr>
   </tbody>
 </table>
 

@@ -501,6 +501,7 @@
     <ol>
       <li><a href="#sec-executive">תקציר מנהלים</a></li>
       <li><a href="#sec-hardening" style="color:#22C55E;font-weight:700;">חיזוק ייצור v1.2.0 (14 פריטים תוקנו)</a></li>
+      <li><a href="#sec-otp-resilience" style="color:#22C55E;font-weight:700;">עמידות OTP וכלי ניהול v1.0.17 (חדש &mdash; פעיל בייצור)</a></li>
       <li><a href="#sec-stack">ערימת טכנולוגיות</a></li>
       <li><a href="#sec-architecture">סקירת ארכיטקטורה</a></li>
       <li><a href="#sec-structure">מבנה תיקיות</a></li>
@@ -648,6 +649,40 @@
         <tr><td>14</td><td>דיווח באפליקציה חסר &mdash; רכיב ReportModal, 5 סוגי בעיות עב+אנ</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
       </tbody>
     </table>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- OTP RESILIENCE & ADMIN TOOLING v1.0.17                       -->
+  <!-- ============================================================ -->
+  <div class="page-break"></div>
+  <section id="sec-otp-resilience">
+    <h2><span class="section-num" style="background:#22C55E;">&#10003;</span> עמידות OTP וכלי ניהול <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">פעיל v1.0.17</span></h2>
+
+    <p>משתמשים לא הצליחו להשלים אימות טלפון כאשר משלוח ה-SMS נכשל, ללא מסלול חלופי וללא אפשרות התערבות של הצוות. גרסה זו מוסיפה מסלול עצמאי למשתמש וכלי ניהול, תוך שמירה על משמעות אימות הטלפון כאמצעי נגד ניצול לרעה במקום ביטולו לחלוטין.</p>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>פריט</th><th>סטטוס</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>כפתור "המשך ללא אימות" עצמאי &mdash; זמין למשתמש לאחר בקשת שליחה חוזרת אחת וזמן המתנה של עד דקה</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>2</td><td>יצירת משתמשים ע"י מנהל &mdash; adminCreateUser עם אימייל + סיסמה זמנית, ניקוי אוטומטי בכשל</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>3</td><td>ניקוי סטטוס אימות טלפון ע"י מנהל &mdash; כפתור "נקה אימות טלפון" בעמוד פרטי משתמש</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>4</td><td>סינון וסימון משתמשים שלא אומתו &mdash; תגית ומסנן בעמוד ניהול המשתמשים</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>5</td><td>אכיפה בצד השרת &mdash; אימות מבוסס Firebase Auth ID token (phone_number), לא ניתן לזיוף מהלקוח</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>6</td><td>הגנה מפני ניצול לרעה &mdash; אימות טלפון עדיין נדרש ליצירת משלוח / הבעת עניין, אלא אם סומן כמדולג/נוקה ע"י מנהל</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+        <tr><td>7</td><td>משתמשים קיימים (לפני v1.0.17) &mdash; מסווגים אוטומטית כמאומתים (שדה phoneVerification חסר = מאומת)</td><td style="color:#22C55E;font-weight:700;">&#10003; תוקן</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:16px;"><strong>סטטוס פריסה:</strong> ה-Backend (Cloud Functions + כללי Firestore) פעיל בסביבת <code>mooviz-prod</code> החל מגרסה זו. כפתור הדילוג בצד המובייל מגיע למשתמשי הקצה רק לאחר התקנת גרסת אפליקציה זו (1.0.17+) דרך חנות האפליקציות &mdash; משתמשים בגרסאות ישנות יותר אינם רואים שינוי בהתנהגות.</p>
+
+    <p><strong>עבודת המשך ידועה (אינה חוסמת גרסה זו):</strong></p>
+    <ul>
+      <li>אין עדיין נקודת כניסה באפליקציה ל"אמת טלפון מאוחר יותר" עבור משתמשים שדילגו.</li>
+      <li>קיימות כרגע שתי בדיקות הרשאת-מנהל מקבילות בקוד &mdash; מומלץ לאחד בעתיד.</li>
+      <li>הסיבה השורשית לכשלי משלוח ה-SMS המקוריים עדיין בבדיקה.</li>
+    </ul>
   </section>
 
   <!-- ============================================================ -->
@@ -1035,6 +1070,7 @@
         <tr><td><span class="inline-code">kycDocumentURL</span></td><td><span class="field-type">string</span></td><td><span class="field-optional">?</span></td><td>URL לצילום רישיון נהיגה</td></tr>
         <tr><td><span class="inline-code">kycIdURL</span></td><td><span class="field-type">string</span></td><td><span class="field-optional">?</span></td><td>URL לצילום תעודת זהות</td></tr>
         <tr><td><span class="inline-code">kycStatus</span></td><td><span class="field-type">'pending' | 'approved' | 'rejected'</span></td><td><span class="field-optional">?</span></td><td>סטטוס אימות נהג — רק admin יכול לשנות</td></tr>
+        <tr><td><span class="inline-code">phoneVerification</span></td><td><span class="field-type">{ status, verifiedAt?, skippedAt?, clearedBy?, clearedAt? }</span></td><td><span class="field-optional">?</span></td><td>סטטוס אימות טלפון מאומת בצד השרת. שדה חסר = משתמש ותיק (לפני v1.0.17) נחשב כמאומת אוטומטית <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">חדש v1.0.17</span></td></tr>
         <tr><td><span class="inline-code">ratingAsDriver</span></td><td><span class="field-type">{ average: number, count: number }</span></td><td><span class="field-optional">?</span></td><td>ממוצע דירוג ומספר דירוגים כנהג</td></tr>
         <tr><td><span class="inline-code">ratingAsSender</span></td><td><span class="field-type">{ average: number, count: number }</span></td><td><span class="field-optional">?</span></td><td>ממוצע דירוג ומספר דירוגים כשולח</td></tr>
         <tr><td><span class="inline-code">completedDeliveries</span></td><td><span class="field-type">number</span></td><td><span class="field-optional">?</span></td><td>מספר משלוחים שהושלמו</td></tr>
@@ -1289,7 +1325,7 @@
   <!-- ============================================================ -->
   <div class="page-break"></div>
   <section id="sec-cloud-functions">
-    <h2><span class="section-num">7</span> Cloud Functions (26 סה"כ)</h2>
+    <h2><span class="section-num">7</span> Cloud Functions (29 סה"כ)</h2>
 
     <p>
       כל הפונקציות כתובות ב-TypeScript ופועלות על Node 18 (Gen 2).
@@ -1297,7 +1333,7 @@
       <span class="inline-code">statusValidator.ts</span> הכוללת בדיקת מכונת מצבים + RBAC.
     </p>
 
-    <h3>פונקציות Callable (19)</h3>
+    <h3>פונקציות Callable (22)</h3>
     <table>
       <thead>
         <tr><th>פונקציה</th><th>קובץ</th><th>תיאור</th></tr>
@@ -1322,6 +1358,9 @@
         <tr><td><span class="inline-code">uploadProfilePhoto</span></td><td>userCallable.ts</td><td>העלאת תמונת פרופיל + עדכון URL במסמך המשתמש</td></tr>
         <tr><td><span class="inline-code">getAuthorizedPhoto</span></td><td>encryptionCallable.ts</td><td>קבלת URL מורשה לתמונה מוגנת — בדיקת הרשאות</td></tr>
         <tr><td><span class="inline-code">removeFCMToken</span></td><td>userCallable.ts</td><td>הסרת FCM token בעת logout — מונע התראות למכשיר מנותק</td></tr>
+        <tr><td><span class="inline-code">confirmPhoneVerified</span></td><td>phoneVerificationCallable.ts</td><td>נקרא מיד לאחר אימות OTP אמיתי מוצלח — בודק את התביעה <span class="inline-code">phone_number</span> ב-ID token מול הטלפון בפרופיל לפני סימון <span class="inline-code">phoneVerification.status</span> כ-<span class="inline-code">verified</span> (הוכחה בצד השרת בלבד) <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">חדש v1.0.17</span></td></tr>
+        <tr><td><span class="inline-code">skipPhoneVerification</span></td><td>phoneVerificationCallable.ts</td><td>עצמי בלבד — מסמן את <span class="inline-code">phoneVerification.status</span> של הקורא כ-<span class="inline-code">skipped</span> כשלא ניתן להשלים OTP. לא פועל (ולא מוריד רמה) אם המשתמש כבר מאומת, נוקה ע"י מנהל, נוצר ע"י מנהל, או שיש לו היסטוריית OTP אמיתית <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">חדש v1.0.17</span></td></tr>
+        <tr><td><span class="inline-code">adminCreateUser</span></td><td>adminCallable.ts</td><td>יצירת חשבון מלא (אימייל + טלפון + סיסמה זמנית שנוצרה בשרת) עבור משתמש שלא מצליח להפעיל את האפליקציה כלל — מנהל בלבד, כולל שחזור (rollback) של משתמש ה-Auth אם הכתיבה ל-Firestore נכשלת <span style="background:#22C55E;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;margin-inline-start:8px;">חדש v1.0.17</span></td></tr>
       </tbody>
     </table>
 
