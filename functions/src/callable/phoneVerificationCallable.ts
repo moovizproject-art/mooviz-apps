@@ -47,8 +47,11 @@ export const confirmPhoneVerified = onCall(async (request) => {
  * Self-only: mark the caller's own phone verification as skipped.
  * Used when a user can't receive the SMS OTP after at least one resend.
  *
- * Constraint: never downgrades a "verified" status. If already verified,
- * returns success as a no-op (verification is irreversible).
+ * Constraint: never downgrades a user who is already satisfied. No-ops when the
+ * status is verified / admin_cleared / admin_created (so a skip can't silently
+ * undo an admin's action), and when the doc has a lastOtpAt (grandfathered users
+ * who completed a real OTP before phoneVerification existed — skipping would
+ * strip access they already had).
  */
 export const skipPhoneVerification = onCall(async (request) => {
   const uid = request.auth?.uid;
@@ -62,10 +65,16 @@ export const skipPhoneVerification = onCall(async (request) => {
     throw new HttpsError("not-found", "User profile not found");
   }
 
-  // Do not downgrade verified status; it is irreversible
-  const currentStatus = userDoc.data()?.phoneVerification?.status;
-  if (currentStatus === "verified") {
-    logger.info("skipPhoneVerification: user already verified, skipping no-op", { uid });
+  // Do not downgrade a user who already satisfies phone verification.
+  // - verified: irreversible
+  // - admin_cleared / admin_created: a self-serve skip must not undo an admin action
+  // - lastOtpAt present: grandfathered user who completed a real OTP (written
+  //   client-side by OTPScreen; not part of the typed User interface)
+  const userData = userDoc.data();
+  const currentStatus = userData?.phoneVerification?.status;
+  const nonDowngradableStatuses = ["verified", "admin_cleared", "admin_created"];
+  if (nonDowngradableStatuses.includes(currentStatus) || userData?.lastOtpAt) {
+    logger.info("skipPhoneVerification: user already verified/cleared, no-op", { uid });
     return { success: true };
   }
 

@@ -147,4 +147,43 @@ describe("skipPhoneVerification", () => {
     expect(result).toEqual({ success: true });
     expect(mockDocUpdate).not.toHaveBeenCalled();
   });
+
+  test("does not downgrade admin_cleared status; returns success as no-op", async () => {
+    mockDocGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ phoneVerification: { status: "admin_cleared" } }),
+    });
+    const result = await callFunction(skipPhoneVerification, {
+      auth: { uid: "user-1" },
+      data: {},
+    });
+    expect(result).toEqual({ success: true });
+    expect(mockDocUpdate).not.toHaveBeenCalled();
+  });
+
+  test("does not downgrade admin_created status; returns success as no-op", async () => {
+    mockDocGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ phoneVerification: { status: "admin_created" } }),
+    });
+    const result = await callFunction(skipPhoneVerification, {
+      auth: { uid: "user-1" },
+      data: {},
+    });
+    expect(result).toEqual({ success: true });
+    expect(mockDocUpdate).not.toHaveBeenCalled();
+  });
+
+  test("no-ops for a grandfathered user with lastOtpAt and no phoneVerification field", async () => {
+    mockDocGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ lastOtpAt: mockTimestamp }),
+    });
+    const result = await callFunction(skipPhoneVerification, {
+      auth: { uid: "user-1" },
+      data: {},
+    });
+    expect(result).toEqual({ success: true });
+    expect(mockDocUpdate).not.toHaveBeenCalled();
+  });
 });
