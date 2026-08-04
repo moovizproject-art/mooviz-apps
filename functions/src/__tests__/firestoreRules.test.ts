@@ -165,6 +165,16 @@ describe("users collection", () => {
         setDoc(doc(db, "users", "user-1"), { ...senderProfile, role: "admin" })
       );
     });
+
+    test("user cannot create profile with phoneVerification pre-set", async () => {
+      const db = authedDb("user-1");
+      await assertFails(
+        setDoc(doc(db, "users", "user-1"), {
+          ...senderProfile,
+          phoneVerification: { status: "verified" },
+        })
+      );
+    });
   });
 
   describe("update access - allowed fields", () => {

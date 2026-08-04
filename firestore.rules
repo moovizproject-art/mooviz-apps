@@ -80,8 +80,11 @@ service cloud.firestore {
       //  but the client/Cloud Functions control which fields are exposed)
       allow read: if isAuthenticated();
 
-      // Users can create their own profile with valid role only
-      allow create: if isOwner(userId) && validRole();
+      // Users can create their own profile with valid role only.
+      // phoneVerification is Cloud-Functions-only (noProtectedFields blocks it on
+      // update); block it on create too so a client can't bake in a 'verified' status.
+      allow create: if isOwner(userId) && validRole()
+        && !request.resource.data.keys().hasAny(['phoneVerification']);
 
       // Users can update their own profile (restricted fields only, kycStatus can only be 'pending')
       allow update: if isOwner(userId) && noProtectedFields() && allowedUserUpdateFields() && kycStatusOnlyPending();
