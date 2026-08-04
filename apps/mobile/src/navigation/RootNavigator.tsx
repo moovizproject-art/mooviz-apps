@@ -372,27 +372,28 @@ export function RootNavigator(): React.JSX.Element {
     if (!firebaseUser) return false;
     // Fresh login → always require OTP
     if (forceOtp) return true;
+    // Bypass statuses (skip / admin-created / admin-cleared) satisfy verification even when
+    // the phone was never linked — that's the whole point of the skip flow: a user who can't
+    // receive SMS never gets a linked phoneNumber, so this must be checked before that gate.
+    if (bypassStatuses.includes(currentUser?.phoneVerification?.status ?? '')) return false;
     // Phone not linked at all → need to link + verify
     if (!firebaseUser.phoneNumber) return true;
     // Phone linked but no recent OTP → need re-verification
-    if (!currentUser?.lastOtpAt && !bypassStatuses.includes(currentUser?.phoneVerification?.status ?? '')) {
-      return true;
-    }
-    if (!currentUser?.lastOtpAt) return false;
+    if (!currentUser?.lastOtpAt) return true;
     const daysSinceOtp = (Date.now() - currentUser.lastOtpAt.getTime()) / (1000 * 60 * 60 * 24);
     return daysSinceOtp > 180;
   })();
   // Lock the phone verification flow once entered — prevents race condition where
   // currentUser loads with a fresh lastOtpAt mid-flow and removes PhoneOTP from the stack.
-  // Release the lock once verification is fully confirmed — either lastOtpAt was written
-  // (verified path) or the user landed on a bypass status (skip / admin-created / admin-cleared),
-  // which never sets lastOtpAt.
+  // Release the lock once verification is fully confirmed — either the phone was linked AND
+  // lastOtpAt was written (real-verification path) or the user landed on a bypass status
+  // (skip / admin-created / admin-cleared), which never links a phone nor sets lastOtpAt.
   if (needsPhoneOtp) {
     _phoneVerifLocked = true;
   } else if (
-    firebaseUser?.phoneNumber &&
     !forceOtp &&
-    (currentUser?.lastOtpAt || bypassStatuses.includes(currentUser?.phoneVerification?.status ?? ''))
+    (bypassStatuses.includes(currentUser?.phoneVerification?.status ?? '') ||
+      (firebaseUser?.phoneNumber && currentUser?.lastOtpAt))
   ) {
     _phoneVerifLocked = false;
   }
