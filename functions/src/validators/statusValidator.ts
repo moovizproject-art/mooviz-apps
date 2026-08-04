@@ -99,17 +99,6 @@ export async function assertUserRole(
     );
   }
 
-  // Block delivery actions for users who skipped phone verification — they
-  // can browse but not post/accept until an admin clears them or they
-  // complete real OTP verification via confirmPhoneVerified.
-  if (userData.phoneVerification?.status === "skipped") {
-    throw new HttpsError(
-      "failed-precondition",
-      "יש לאמת את מספר הטלפון שלך כדי להמשיך. ניתן לאמת מחדש בהגדרות.",
-      { reason: "phone_unverified" }
-    );
-  }
-
   const role = userData.role ?? "sender";
   const activeMode = userData.activeMode ?? "client";
 
@@ -134,6 +123,26 @@ export async function assertUserRole(
   }
 
   return userData;
+}
+
+/**
+ * Block entry-point delivery actions for users who skipped phone verification —
+ * they can browse but not post (createDelivery) or accept (expressInterest)
+ * until an admin clears them or they complete real OTP verification via
+ * confirmPhoneVerified.
+ *
+ * Deliberately NOT applied to lifecycle actions on an already-assigned delivery
+ * (approveDriver / confirmPickup / confirmDelivery): blocking those would strand
+ * an in-progress delivery for both parties with no recourse.
+ */
+export function assertPhoneVerified(userData: FirebaseFirestore.DocumentData): void {
+  if (userData.phoneVerification?.status === "skipped") {
+    throw new HttpsError(
+      "failed-precondition",
+      "יש לאמת את מספר הטלפון שלך כדי להמשיך. ניתן לאמת מחדש בהגדרות.",
+      { reason: "phone_unverified" }
+    );
+  }
 }
 
 /**

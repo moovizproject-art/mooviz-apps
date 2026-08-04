@@ -12,6 +12,7 @@ import {
   assertIsSender,
   assertIsDriver,
   assertUserRole,
+  assertPhoneVerified,
   assertDriverApproved,
 } from "../validators/statusValidator";
 import { sendDeliveryNotification, sendPushNotification } from "../services/notificationService";
@@ -136,6 +137,7 @@ export const createDelivery = onCall(async (request) => {
 
   logger.info("createDelivery: starting", { uid });
   const senderData = await assertUserRole(db, uid, "sender");
+  assertPhoneVerified(senderData);
 
   const d = request.data;
 
@@ -562,6 +564,7 @@ export const expressInterest = onCall(async (request) => {
   if (!uid) throw new HttpsError("unauthenticated", "Authentication required");
 
   const driverData = await assertUserRole(db, uid, "driver");
+  assertPhoneVerified(driverData);
   await assertDriverApproved(db, uid);
   const { deliveryId } = request.data;
   if (!deliveryId) throw new HttpsError("invalid-argument", "deliveryId is required");

@@ -378,6 +378,25 @@ describe("createDelivery", () => {
     const doc = mockCollectionAdd.mock.calls[0][0];
     expect(doc.pickupDate).toBe("asap");
   });
+
+  test("rejects a sender whose phone verification is skipped", async () => {
+    mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ ...mockSenderUser(), phoneVerification: { status: "skipped" } }),
+    });
+
+    try {
+      await callFunction(createDelivery, {
+        auth: { uid: "sender-1" },
+        data: validDeliveryData(),
+      });
+      fail("expected to throw");
+    } catch (err: any) {
+      expect(err.code).toBe("failed-precondition");
+      expect(err.details).toEqual({ reason: "phone_unverified" });
+    }
+    expect(mockCollectionAdd).not.toHaveBeenCalled();
+  });
 });
 
 // ===========================
@@ -579,6 +598,25 @@ describe("expressInterest", () => {
     });
     expect(result).toEqual({ success: true });
     expect(mockTxnUpdate).toHaveBeenCalled();
+  });
+
+  test("rejects a driver whose phone verification is skipped", async () => {
+    mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ ...mockDriverUser(), phoneVerification: { status: "skipped" } }),
+    });
+
+    try {
+      await callFunction(expressInterest, {
+        auth: { uid: "driver-1" },
+        data: { deliveryId: "d1" },
+      });
+      fail("expected to throw");
+    } catch (err: any) {
+      expect(err.code).toBe("failed-precondition");
+      expect(err.details).toEqual({ reason: "phone_unverified" });
+    }
+    expect(mockTxnUpdate).not.toHaveBeenCalled();
   });
 });
 
@@ -908,6 +946,40 @@ describe("confirmPickup", () => {
     });
     expect(mockDocUpdate).toHaveBeenCalled();
   });
+
+  // The phone-verification gate is an ENTRY-POINT gate (createDelivery /
+  // expressInterest only). An already-assigned driver must never be stranded
+  // mid-delivery because their verification status changed.
+  test("does NOT reject a driver whose phone verification is skipped", async () => {
+    let callCount = 0;
+    mockDocGet.mockImplementation(() => {
+      callCount++;
+      if (callCount <= 2) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ ...mockDriverUser(), phoneVerification: { status: "skipped" } }),
+        });
+      }
+      return Promise.resolve({
+        exists: true,
+        data: () =>
+          makeDeliveryDoc({
+            status: "waiting_for_pickup",
+            driverId: "driver-1",
+            senderId: "sender-1",
+          }),
+      });
+    });
+
+    const result = await callFunction(confirmPickup, {
+      auth: { uid: "driver-1" },
+      data: { deliveryId: "d1", pickupPhotoURL: "https://storage.com/proof.jpg" },
+    });
+    expect(result).toEqual({
+      success: true,
+      message: "Pickup confirmed successfully",
+    });
+  });
 });
 
 // ===========================
@@ -946,6 +1018,41 @@ describe("confirmDelivery", () => {
   });
 
   test("succeeds with valid proof URL", async () => {
+    const result = await callFunction(confirmDelivery, {
+      auth: { uid: "driver-1" },
+      data: {
+        deliveryId: "d1",
+        deliveryPhotoURL: "https://storage.com/delivered.jpg",
+      },
+    });
+    expect(result).toEqual({
+      success: true,
+      message: "Delivery confirmed successfully",
+    });
+  });
+
+  // Entry-point gate only — see the equivalent confirmPickup test above.
+  test("does NOT reject a driver whose phone verification is skipped", async () => {
+    let callCount = 0;
+    mockDocGet.mockImplementation(() => {
+      callCount++;
+      if (callCount <= 2) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ ...mockDriverUser(), phoneVerification: { status: "skipped" } }),
+        });
+      }
+      return Promise.resolve({
+        exists: true,
+        data: () =>
+          makeDeliveryDoc({
+            status: "picked_up",
+            driverId: "driver-1",
+            senderId: "sender-1",
+          }),
+      });
+    });
+
     const result = await callFunction(confirmDelivery, {
       auth: { uid: "driver-1" },
       data: {
