@@ -5,6 +5,16 @@ export type ActiveMode = "client" | "driver";
 export type KycStatus = "pending" | "approved" | "rejected";
 export type UserStatus = "active" | "suspended" | "blocked";
 
+export type PhoneVerificationStatus = "verified" | "skipped" | "admin_created" | "admin_cleared";
+
+export interface PhoneVerification {
+  status: PhoneVerificationStatus;
+  verifiedAt?: Timestamp;
+  skippedAt?: Timestamp;
+  clearedBy?: string;
+  clearedAt?: Timestamp;
+}
+
 export interface UserRating {
   average: number;
   count: number;
@@ -30,6 +40,7 @@ export interface User {
   profilePhotoURL: string;
   kycDocumentURL: string;
   kycStatus: KycStatus;
+  phoneVerification?: PhoneVerification;
   ratingAsDriver: UserRating;
   ratingAsSender: UserRating;
   completedDeliveries: number;

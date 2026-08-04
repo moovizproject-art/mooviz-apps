@@ -403,6 +403,7 @@ export const adminCreateUser = onCall(async (request) => {
   }
 
   const tempPassword = generateTempPassword();
+  const now = admin.firestore.Timestamp.now();
 
   let authUser: admin.auth.UserRecord;
   try {
@@ -422,8 +423,6 @@ export const adminCreateUser = onCall(async (request) => {
     }
     throw err;
   }
-
-  const now = admin.firestore.Timestamp.now();
 
   try {
     await db.collection("users").doc(authUser.uid).set({
