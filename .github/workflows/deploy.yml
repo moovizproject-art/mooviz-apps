@@ -21,9 +21,9 @@ jobs:
       - run: pnpm build
       - uses: w9jds/firebase-action@master
         with:
-          args: deploy --only functions
+          args: deploy --only functions --project mooviz-prod
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
 
   deploy-admin:
     name: Deploy Admin Hosting
@@ -40,8 +40,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: |
+          mkdir -p hosting-dist
+          cp public/*.html hosting-dist/
+          rm -rf hosting-dist/admin && cp -r apps/admin/dist hosting-dist/admin
       - uses: w9jds/firebase-action@master
         with:
-          args: deploy --only hosting
+          args: deploy --only hosting --project mooviz-prod
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
