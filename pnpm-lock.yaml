@@ -2289,7 +2289,7 @@ packages:
         optional: true
 
   '@mooviz/shared@file:functions/mooviz-shared-1.0.0.tgz':
-    resolution: {integrity: sha512-RCExvz6uUv690Vr8UIRWfjm2ccldr4OCLelqHxYImb0YAZ5VSIHk9WMVtTof0XxP39an7L5lFD4MfKsRielJ5A==, tarball: file:functions/mooviz-shared-1.0.0.tgz}
+    resolution: {integrity: sha512-9/diFupbxbd1pTM2KYrhGHAid1QIp61izxqGk2aGTGYHucMLVJKBpJl+p3niGb1smgzGrnj4CYd/Es3/fsgZbQ==, tarball: file:functions/mooviz-shared-1.0.0.tgz}
     version: 1.0.0
 
   '@nodelib/fs.scandir@2.1.5':

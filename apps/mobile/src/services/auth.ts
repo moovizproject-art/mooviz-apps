@@ -6,6 +6,7 @@ import { Platform, NativeModules } from 'react-native';
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import functions from '@react-native-firebase/functions';
+import { recordError } from './analytics';
 // messaging import removed — not currently used
 
 /** Detect iOS Simulator — verifyPhoneNumber crashes without APNs */
@@ -191,7 +192,9 @@ export async function sendPhoneOTP(phone: string): Promise<string> {
   // Use event-based approach to get verificationId as soon as code is sent.
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(Object.assign(new Error('Phone verification timed out. Please try again.'), { code: 'auth/timeout' }));
+      const timeoutError = Object.assign(new Error('Phone verification timed out. Please try again.'), { code: 'auth/timeout' });
+      recordError(timeoutError, '[sendPhoneOTP] client-side 30s timeout — no state_changed event received');
+      reject(timeoutError);
     }, 30000);
 
     try {
@@ -214,8 +217,9 @@ export async function sendPhoneOTP(phone: string): Promise<string> {
           resolve(phoneAuthSnapshot.verificationId || 'auto-verified');
         } else if (phoneAuthSnapshot.state === 'error') {
           clearTimeout(timer);
-          const err = phoneAuthSnapshot.error || new Error('Phone verification failed');
-          reject(sanitizeFirebaseError(err));
+          const sanitized = sanitizeFirebaseError(phoneAuthSnapshot.error || new Error('Phone verification failed'));
+          recordError(sanitized, `[sendPhoneOTP] state=error code=${(sanitized as any).code || 'unknown'}`);
+          reject(sanitized);
         }
       });
     } catch (err: unknown) {
@@ -223,8 +227,11 @@ export async function sendPhoneOTP(phone: string): Promise<string> {
       const error = sanitizeFirebaseError(err) as any;
       const msg = error.message || '';
       if (error.code?.includes('17006') || msg.includes('17006') || msg.includes('region')) {
-        reject(Object.assign(new Error('SMS region not enabled in Firebase Console'), { code: 'auth/sms-region-not-enabled' }));
+        const regionError = Object.assign(new Error('SMS region not enabled in Firebase Console'), { code: 'auth/sms-region-not-enabled' });
+        recordError(regionError, '[sendPhoneOTP] sync throw: region not enabled');
+        reject(regionError);
       } else {
+        recordError(error, `[sendPhoneOTP] sync throw code=${error.code || 'unknown'}`);
         reject(error);
       }
     }
@@ -265,7 +272,9 @@ export async function verifyAndLinkPhone(
       await currentUser.linkWithCredential(credential);
     }
   } catch (err: unknown) {
-    throw sanitizeFirebaseError(err);
+    const sanitized = sanitizeFirebaseError(err);
+    recordError(sanitized, `[verifyAndLinkPhone] code=${(sanitized as any).code || 'unknown'}`);
+    throw sanitized;
   }
 }
 
