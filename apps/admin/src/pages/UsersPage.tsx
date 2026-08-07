@@ -7,7 +7,7 @@ import UserAvatar from '../components/UserAvatar';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useUsers } from '../hooks/useFirestore';
 import { useI18n } from '../i18n/I18nContext';
-import { adminCreateUser, type AppUser, type UserRole, type UserStatus, type KycStatus } from '../services/users';
+import { adminCreateUser, isPhoneUnverified, type AppUser, type UserRole, type UserStatus, type KycStatus } from '../services/users';
 
 const kycBadgeClass: Record<KycStatus | 'none', string> = {
   none: 'bg-gray-100 text-gray-400',
@@ -63,7 +63,7 @@ export default function UsersPage() {
       const { tempPassword } = await adminCreateUser(createUserForm);
       setCreatedCredentials({ email: createUserForm.email.trim(), tempPassword });
     } catch (err) {
-      setCreateUserError(err instanceof Error ? err.message : 'Failed to create user');
+      setCreateUserError(err instanceof Error ? err.message : t('users.createUserError'));
     } finally {
       setCreateUserLoading(false);
     }
@@ -124,9 +124,9 @@ export default function UsersPage() {
               נהג ✓
             </span>
           )}
-          {user.phoneVerification?.status === 'skipped' && (
+          {isPhoneUnverified(user) && (
             <span className="inline-flex rounded-full px-2 py-0.5 text-xs font-medium bg-orange-100 text-orange-700">
-              טלפון לא מאומת
+              {t('users.phoneNotVerified')}
             </span>
           )}
           <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -175,7 +175,7 @@ export default function UsersPage() {
           onClick={() => setShowCreateUser(true)}
           className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
         >
-          + Create User
+          {t('users.createUser')}
         </button>
       </div>
 
@@ -228,7 +228,7 @@ export default function UsersPage() {
             checked={phoneUnverifiedFilter}
             onChange={(e) => setPhoneUnverifiedFilter(e.target.checked)}
           />
-          טלפון לא מאומת
+          {t('users.phoneNotVerified')}
         </label>
 
         {(userTypeFilter || statusFilter || kycFilter || phoneUnverifiedFilter) && (
@@ -278,24 +278,20 @@ export default function UsersPage() {
         open={showCreateUser}
         onClose={closeAndResetCreateUser}
         onConfirm={handleCreateUser}
-        title={createdCredentials ? 'User Created' : 'Create User'}
-        message={
-          createdCredentials
-            ? 'Share these sign-in details with the user. The temporary password is shown only once.'
-            : "Create a full account on behalf of a user who can't register themselves."
-        }
-        confirmLabel={createdCredentials ? 'Done' : 'Create'}
-        cancelLabel={createdCredentials ? 'Close' : 'Cancel'}
+        title={createdCredentials ? t('users.userCreatedTitle') : t('users.createUserTitle')}
+        message={createdCredentials ? t('users.userCreatedMsg') : t('users.createUserMsg')}
+        confirmLabel={createdCredentials ? t('users.done') : t('users.create')}
+        cancelLabel={createdCredentials ? t('users.close') : t('users.cancel')}
         variant="info"
         loading={createUserLoading}
       >
         {createdCredentials ? (
           <div className="mt-3 space-y-2 rounded border border-green-300 bg-green-50 p-3">
             <p className="text-sm text-gray-700">
-              Email: <span className="font-mono font-semibold">{createdCredentials.email}</span>
+              {t('users.emailLabel')}: <span className="font-mono font-semibold">{createdCredentials.email}</span>
             </p>
             <p className="text-sm text-gray-700">
-              Temporary password:{' '}
+              {t('users.tempPasswordLabel')}:{' '}
               <span className="select-all font-mono font-semibold">{createdCredentials.tempPassword}</span>
             </p>
             <button
@@ -307,11 +303,10 @@ export default function UsersPage() {
                 )
               }
             >
-              Copy
+              {t('users.copy')}
             </button>
             <p className="text-xs text-gray-600">
-              Send this to the user by phone or WhatsApp — they sign in with email + password and can
-              change it afterwards.
+              {t('users.sendCredsMsg')}
             </p>
           </div>
         ) : (
@@ -319,14 +314,14 @@ export default function UsersPage() {
             {createUserError && <p className="text-sm text-red-600">{createUserError}</p>}
             <input
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              placeholder="Full name"
+              placeholder={t('users.fullNamePlaceholder')}
               value={createUserForm.fullName}
               onChange={(e) => setCreateUserForm({ ...createUserForm, fullName: e.target.value })}
             />
             <input
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
               type="email"
-              placeholder="Email"
+              placeholder={t('users.emailPlaceholder')}
               value={createUserForm.email}
               onChange={(e) => setCreateUserForm({ ...createUserForm, email: e.target.value })}
             />
@@ -338,7 +333,7 @@ export default function UsersPage() {
             />
             <input
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              placeholder="City"
+              placeholder={t('users.cityPlaceholder')}
               value={createUserForm.city}
               onChange={(e) => setCreateUserForm({ ...createUserForm, city: e.target.value })}
             />
@@ -347,8 +342,8 @@ export default function UsersPage() {
               value={createUserForm.role}
               onChange={(e) => setCreateUserForm({ ...createUserForm, role: e.target.value as 'sender' | 'driver' })}
             >
-              <option value="sender">Sender</option>
-              <option value="driver">Driver</option>
+              <option value="sender">{t('users.sender')}</option>
+              <option value="driver">{t('users.driver')}</option>
             </select>
           </div>
         )}

@@ -36,6 +36,8 @@ export interface AppUser {
   kycIdURL: string | null;
   kycRejectionReason: string | null;
   phoneVerification: { status: string; skippedAt?: Timestamp } | null;
+  /** Client-written on legacy OTP completions, before phoneVerification existed. Grandfathered-verified. */
+  lastOtpAt: Timestamp | null;
   driverUnlocked: boolean;
   profilePhotoURL: string | null;
   photoURL: string | null;
@@ -58,7 +60,7 @@ export interface UsersQueryParams {
   kycSubmitted?: boolean;
   /** When true, only return driverUnlocked=true users */
   driverUnlocked?: boolean;
-  /** When true, only return users with phoneVerification.status === 'skipped' */
+  /** When true, only return users who haven't passed phone verification (see isPhoneUnverified) */
   phoneUnverified?: boolean;
   search?: string;
   pageSize?: number;
@@ -66,6 +68,19 @@ export interface UsersQueryParams {
 }
 
 const usersRef = collection(db, 'users');
+
+/**
+ * True when the user hasn't satisfied the phone-verification gate: either they
+ * explicitly skipped OTP, or they have no phoneVerification record and never
+ * completed the legacy (pre-phoneVerification) OTP flow either (lastOtpAt unset).
+ * Mirrors the allow-list in functions/src/validators/statusValidator.ts's
+ * assertPhoneVerified — verified/admin_cleared/admin_created users are excluded.
+ */
+export function isPhoneUnverified(user: Pick<AppUser, 'phoneVerification' | 'lastOtpAt'>): boolean {
+  if (user.phoneVerification?.status === 'skipped') return true;
+  if (!user.phoneVerification && !user.lastOtpAt) return true;
+  return false;
+}
 
 function normalizeUser(docSnap: DocumentSnapshot): AppUser {
   const data = docSnap.data() ?? {};
@@ -92,6 +107,7 @@ function normalizeUser(docSnap: DocumentSnapshot): AppUser {
     kycIdURL: data.kycIdURL || null,
     kycRejectionReason: data.kycRejectionReason ?? null,
     phoneVerification: data.phoneVerification ?? null,
+    lastOtpAt: data.lastOtpAt ?? null,
     driverUnlocked: data.driverUnlocked ?? false,
     profilePhotoURL: data.profilePhotoURL ?? null,
     photoURL: data.profilePhotoURL ?? data.photoURL ?? null,
@@ -139,7 +155,7 @@ export async function getUsers(params: UsersQueryParams = {}): Promise<{
     users = users.filter((u) => u.driverUnlocked);
   }
   if (params.phoneUnverified) {
-    users = users.filter((u) => u.phoneVerification?.status === 'skipped');
+    users = users.filter(isPhoneUnverified);
   }
   const lastDocSnap = snapshot.docs[snapshot.docs.length - 1] ?? null;
 

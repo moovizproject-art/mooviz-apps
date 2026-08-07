@@ -6,6 +6,7 @@ import UserAvatar from '../components/UserAvatar';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useAuth } from '../hooks/useAuth';
+import { useI18n } from '../i18n/I18nContext';
 import {
   approveKyc,
   rejectKyc,
@@ -14,13 +15,15 @@ import {
   reactivateUser,
   deleteUser,
   clearPhoneVerification,
+  isPhoneUnverified,
 } from '../services/users';
 import { getUserDeliveries, type Delivery } from '../services/deliveries';
 import { useQuery } from '@tanstack/react-query';
 
-type AdminAction = 'approve_kyc' | 'reject_kyc' | 'suspend' | 'block' | 'reactivate' | 'delete' | 'clear_phone_verification' | null;
+type AdminAction = 'approve_kyc' | 'reject_kyc' | 'suspend' | 'block' | 'reactivate' | 'delete' | 'verify_phone' | null;
 
 export default function UserDetailPage() {
+  const { t } = useI18n();
   const { userId } = useParams<{ userId: string }>();
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -65,7 +68,7 @@ export default function UserDetailPage() {
         case 'reactivate':
           await reactivateUser(userId, admin.uid);
           break;
-        case 'clear_phone_verification':
+        case 'verify_phone':
           await clearPhoneVerification(userId, admin.uid);
           break;
         case 'delete':
@@ -126,7 +129,7 @@ export default function UserDetailPage() {
           onClick={() => navigate('/users')}
           className="text-sm font-medium text-gray-500 hover:text-gray-700"
         >
-          &larr; Back to Users
+          &larr; {t('userDetail.backToUsers')}
         </button>
       </div>
 
@@ -136,7 +139,7 @@ export default function UserDetailPage() {
           <div className="flex items-center justify-between">
             <p className="text-sm text-red-800">{actionError}</p>
             <button onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 text-sm">
-              Dismiss
+              {t('userDetail.dismiss')}
             </button>
           </div>
         </div>
@@ -158,13 +161,13 @@ export default function UserDetailPage() {
                   onClick={() => setActiveAction('approve_kyc')}
                   className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
                 >
-                  Approve KYC
+                  {t('userDetail.approveKyc')}
                 </button>
                 <button
                   onClick={() => setActiveAction('reject_kyc')}
                   className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                 >
-                  Reject KYC
+                  {t('userDetail.rejectKyc')}
                 </button>
               </>
             )}
@@ -174,13 +177,13 @@ export default function UserDetailPage() {
                   onClick={() => setActiveAction('suspend')}
                   className="rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-2 text-sm font-medium text-yellow-700 hover:bg-yellow-100"
                 >
-                  Suspend
+                  {t('userDetail.suspend')}
                 </button>
                 <button
                   onClick={() => setActiveAction('block')}
                   className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
                 >
-                  Block
+                  {t('userDetail.block')}
                 </button>
               </>
             )}
@@ -189,67 +192,78 @@ export default function UserDetailPage() {
                 onClick={() => setActiveAction('reactivate')}
                 className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
               >
-                Reactivate
+                {t('userDetail.reactivate')}
               </button>
             )}
-            {user.phoneVerification?.status === 'skipped' && (
+            {isPhoneUnverified(user) && (
               <button
-                onClick={() => setActiveAction('clear_phone_verification')}
+                onClick={() => setActiveAction('verify_phone')}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
-                Clear Phone Verification
+                {t('userDetail.verifyPhone')}
               </button>
             )}
             <button
               onClick={() => setActiveAction('delete')}
               className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
             >
-              Delete
+              {t('userDetail.delete')}
             </button>
           </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-4">
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Email</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.email')}</p>
             <p className="mt-1 text-sm text-gray-900">{user.email || '-'}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Phone</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.phone')}</p>
             <p className="mt-1 text-sm text-gray-900">{user.phone || '-'}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">City</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.city')}</p>
             <p className="mt-1 text-sm text-gray-900">{user.city || '-'}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Joined</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.joined')}</p>
             <p className="mt-1 text-sm text-gray-900">
               {user.createdAt ? format(user.createdAt.toDate(), 'MMM d, yyyy') : '-'}
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Active Mode</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.activeMode')}</p>
             <p className="mt-1 text-sm text-gray-900">{user.activeMode ?? 'N/A'}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Driver Unlocked</p>
-            <p className="mt-1 text-sm text-gray-900">{user.driverUnlocked ? 'Yes' : 'No'}</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.driverUnlocked')}</p>
+            <p className="mt-1 text-sm text-gray-900">{user.driverUnlocked ? t('userDetail.yes') : t('userDetail.no')}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Rating (Driver)</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.phoneVerificationStatus')}</p>
             <p className="mt-1 text-sm text-gray-900">
-              {user.ratingAsDriver
-                ? `${user.ratingAsDriver.average.toFixed(1)} / 5.0 (${user.ratingAsDriver.count})`
-                : 'No ratings'}
+              {user.phoneVerification?.status === 'verified' ? t('users.phoneVerified')
+                : user.phoneVerification?.status === 'skipped' ? t('users.phoneSkipped')
+                : user.phoneVerification?.status === 'admin_cleared' ? t('users.phoneAdminCleared')
+                : user.phoneVerification?.status === 'admin_created' ? t('users.phoneAdminCreated')
+                : user.lastOtpAt ? t('users.phoneVerified')
+                : t('users.phoneNotVerified')}
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-gray-500">Rating (Sender)</p>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.ratingDriver')}</p>
+            <p className="mt-1 text-sm text-gray-900">
+              {user.ratingAsDriver
+                ? `${user.ratingAsDriver.average.toFixed(1)} / 5.0 (${user.ratingAsDriver.count})`
+                : t('userDetail.noRatings')}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase text-gray-500">{t('userDetail.ratingSender')}</p>
             <p className="mt-1 text-sm text-gray-900">
               {user.ratingAsSender
                 ? `${user.ratingAsSender.average.toFixed(1)} / 5.0 (${user.ratingAsSender.count})`
-                : 'No ratings'}
+                : t('userDetail.noRatings')}
             </p>
           </div>
         </div>
@@ -258,7 +272,7 @@ export default function UserDetailPage() {
       {/* KYC Review Section */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-gray-900">KYC Verification</h3>
+          <h3 className="text-base font-semibold text-gray-900">{t('userDetail.kycVerification')}</h3>
           <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${kycStatusColor}`}>
             {user.kycStatus ? user.kycStatus.toUpperCase() : '—'}
           </span>
@@ -268,18 +282,18 @@ export default function UserDetailPage() {
         <div className="mt-4">
           {(user.kycDocumentURL || user.kycIdURL) ? (
             <div className="space-y-4">
-              <p className="text-sm font-medium text-gray-700">Uploaded Documents</p>
+              <p className="text-sm font-medium text-gray-700">{t('userDetail.uploadedDocuments')}</p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {/* License Document */}
                 {user.kycDocumentURL && (
                   <div className="overflow-hidden rounded-lg border border-gray-200">
                     <div className="bg-gray-50 px-3 py-2">
-                      <p className="text-xs font-medium text-gray-500">Driver License</p>
+                      <p className="text-xs font-medium text-gray-500">{t('userDetail.driverLicense')}</p>
                     </div>
                     <div className="p-2">
                       <img
                         src={user.kycDocumentURL}
-                        alt="Driver License"
+                        alt={t('userDetail.driverLicense')}
                         className="max-h-64 w-full rounded object-contain"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
@@ -288,7 +302,7 @@ export default function UserDetailPage() {
                           if (parent) {
                             const fallback = document.createElement('div');
                             fallback.className = 'flex h-40 items-center justify-center text-gray-400 text-sm';
-                            fallback.textContent = 'Unable to load image';
+                            fallback.textContent = t('userDetail.unableToLoad');
                             parent.appendChild(fallback);
                           }
                         }}
@@ -301,7 +315,7 @@ export default function UserDetailPage() {
                         rel="noopener noreferrer"
                         className="text-xs font-medium text-brand-600 hover:text-brand-700"
                       >
-                        Open in new tab
+                        {t('userDetail.openNewTab')}
                       </a>
                     </div>
                   </div>
@@ -310,12 +324,12 @@ export default function UserDetailPage() {
                 {user.kycIdURL && (
                   <div className="overflow-hidden rounded-lg border border-gray-200">
                     <div className="bg-gray-50 px-3 py-2">
-                      <p className="text-xs font-medium text-gray-500">ID Card</p>
+                      <p className="text-xs font-medium text-gray-500">{t('userDetail.idCard')}</p>
                     </div>
                     <div className="p-2">
                       <img
                         src={user.kycIdURL}
-                        alt="ID Card"
+                        alt={t('userDetail.idCard')}
                         className="max-h-64 w-full rounded object-contain"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
@@ -324,7 +338,7 @@ export default function UserDetailPage() {
                           if (parent) {
                             const fallback = document.createElement('div');
                             fallback.className = 'flex h-40 items-center justify-center text-gray-400 text-sm';
-                            fallback.textContent = 'Unable to load image';
+                            fallback.textContent = t('userDetail.unableToLoad');
                             parent.appendChild(fallback);
                           }
                         }}
@@ -337,7 +351,7 @@ export default function UserDetailPage() {
                         rel="noopener noreferrer"
                         className="text-xs font-medium text-brand-600 hover:text-brand-700"
                       >
-                        Open in new tab
+                        {t('userDetail.openNewTab')}
                       </a>
                     </div>
                   </div>
@@ -346,7 +360,7 @@ export default function UserDetailPage() {
             </div>
           ) : (
             <div className="flex h-32 items-center justify-center rounded-lg border-2 border-dashed border-gray-200">
-              <p className="text-sm text-gray-400">No KYC documents uploaded</p>
+              <p className="text-sm text-gray-400">{t('userDetail.noKycDocs')}</p>
             </div>
           )}
         </div>
@@ -354,7 +368,7 @@ export default function UserDetailPage() {
         {/* Rejection Reason (if rejected) */}
         {user.kycStatus === 'rejected' && user.kycRejectionReason && (
           <div className="mt-4 rounded-lg bg-red-50 p-4">
-            <p className="text-sm font-medium text-red-800">Rejection Reason</p>
+            <p className="text-sm font-medium text-red-800">{t('userDetail.rejectionReason')}</p>
             <p className="mt-1 text-sm text-red-700">{user.kycRejectionReason}</p>
           </div>
         )}
@@ -366,13 +380,13 @@ export default function UserDetailPage() {
               onClick={() => setActiveAction('approve_kyc')}
               className="flex-1 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700"
             >
-              Approve KYC
+              {t('userDetail.approveKyc')}
             </button>
             <button
               onClick={() => setActiveAction('reject_kyc')}
               className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700"
             >
-              Reject KYC
+              {t('userDetail.rejectKyc')}
             </button>
           </div>
         )}
@@ -384,7 +398,7 @@ export default function UserDetailPage() {
               onClick={() => setActiveAction('approve_kyc')}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
             >
-              Override: Approve KYC
+              {t('userDetail.overrideApprove')}
             </button>
           </div>
         )}
@@ -393,10 +407,10 @@ export default function UserDetailPage() {
       {/* Delivery History */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h3 className="text-base font-semibold text-gray-900">
-          Delivery History ({allDeliveries.length})
+          {t('userDetail.deliveryHistory')} ({allDeliveries.length})
         </h3>
         {allDeliveries.length === 0 ? (
-          <p className="mt-4 text-sm text-gray-500">No deliveries yet</p>
+          <p className="mt-4 text-sm text-gray-500">{t('userDetail.noDeliveries')}</p>
         ) : (
           <div className="mt-4 divide-y divide-gray-100">
             {allDeliveries.slice(0, 10).map((delivery: Delivery) => (
@@ -428,9 +442,9 @@ export default function UserDetailPage() {
         open={activeAction === 'approve_kyc'}
         onClose={() => setActiveAction(null)}
         onConfirm={executeAction}
-        title="Approve KYC"
-        message={`Approve KYC verification for ${user.fullName || user.displayName}? This will set kycStatus to approved and unlock driver mode.`}
-        confirmLabel="Approve"
+        title={t('userDetail.approveKycTitle')}
+        message={t('userDetail.approveKycMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.approve')}
         variant="info"
         loading={actionLoading}
       />
@@ -443,21 +457,21 @@ export default function UserDetailPage() {
           setActionReason('');
         }}
         onConfirm={executeAction}
-        title="Reject KYC"
-        message={`Reject KYC verification for ${user.fullName || user.displayName}?`}
-        confirmLabel="Reject"
+        title={t('userDetail.rejectKycTitle')}
+        message={t('userDetail.rejectKycMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.reject')}
         variant="danger"
         loading={actionLoading}
       >
         <div className="mt-4">
           <label className="block text-sm font-medium text-gray-700">
-            Rejection Reason <span className="text-red-500">*</span>
+            {t('userDetail.rejectionReasonLabel')} <span className="text-red-500">{t('userDetail.rejectionReasonRequired')}</span>
           </label>
           <textarea
             value={actionReason}
             onChange={(e) => setActionReason(e.target.value)}
             rows={3}
-            placeholder="Enter reason for rejection..."
+            placeholder={t('userDetail.rejectionReasonPlaceholder')}
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
         </div>
@@ -471,19 +485,19 @@ export default function UserDetailPage() {
           setActionReason('');
         }}
         onConfirm={executeAction}
-        title="Suspend User"
-        message={`Suspend ${user.fullName || user.displayName}? They will not be able to create or accept deliveries.`}
-        confirmLabel="Suspend"
+        title={t('userDetail.suspendTitle')}
+        message={t('userDetail.suspendMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.suspend')}
         variant="warning"
         loading={actionLoading}
       >
         <div className="mt-4">
-          <label className="block text-sm font-medium text-gray-700">Reason</label>
+          <label className="block text-sm font-medium text-gray-700">{t('userDetail.reasonLabel')}</label>
           <textarea
             value={actionReason}
             onChange={(e) => setActionReason(e.target.value)}
             rows={2}
-            placeholder="Enter reason for suspension..."
+            placeholder={t('userDetail.suspendPlaceholder')}
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
         </div>
@@ -497,19 +511,19 @@ export default function UserDetailPage() {
           setActionReason('');
         }}
         onConfirm={executeAction}
-        title="Block User"
-        message={`Block ${user.fullName || user.displayName}? This will permanently restrict their access.`}
-        confirmLabel="Block"
+        title={t('userDetail.blockTitle')}
+        message={t('userDetail.blockMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.block')}
         variant="danger"
         loading={actionLoading}
       >
         <div className="mt-4">
-          <label className="block text-sm font-medium text-gray-700">Reason</label>
+          <label className="block text-sm font-medium text-gray-700">{t('userDetail.reasonLabel')}</label>
           <textarea
             value={actionReason}
             onChange={(e) => setActionReason(e.target.value)}
             rows={2}
-            placeholder="Enter reason for blocking..."
+            placeholder={t('userDetail.blockPlaceholder')}
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
         </div>
@@ -519,20 +533,20 @@ export default function UserDetailPage() {
         open={activeAction === 'reactivate'}
         onClose={() => setActiveAction(null)}
         onConfirm={executeAction}
-        title="Reactivate User"
-        message={`Reactivate ${user.fullName || user.displayName}? Their account will be restored to active status.`}
-        confirmLabel="Reactivate"
+        title={t('userDetail.reactivateTitle')}
+        message={t('userDetail.reactivateMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.reactivate')}
         variant="info"
         loading={actionLoading}
       />
 
       <ConfirmDialog
-        open={activeAction === 'clear_phone_verification'}
+        open={activeAction === 'verify_phone'}
         onClose={() => setActiveAction(null)}
         onConfirm={executeAction}
-        title="Clear Phone Verification"
-        message={`Clear phone verification for ${user.fullName || user.displayName}? They will be able to post/accept deliveries again without completing OTP.`}
-        confirmLabel="Clear Verification"
+        title={t('userDetail.verifyPhoneTitle')}
+        message={t('userDetail.verifyPhoneMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.verifyPhoneConfirm')}
         variant="info"
         loading={actionLoading}
       />
@@ -542,9 +556,9 @@ export default function UserDetailPage() {
         open={activeAction === 'delete'}
         onClose={() => setActiveAction(null)}
         onConfirm={executeAction}
-        title="Delete User"
-        message={`Permanently delete ${user.fullName || user.displayName}? This action cannot be undone. All user data will be removed from Firestore.`}
-        confirmLabel="Delete Permanently"
+        title={t('userDetail.deleteTitle')}
+        message={t('userDetail.deleteMsg', { name: user.fullName || user.displayName })}
+        confirmLabel={t('userDetail.deletePermanently')}
         variant="danger"
         loading={actionLoading}
       />
