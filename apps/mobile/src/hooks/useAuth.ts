@@ -113,11 +113,15 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
               }
             }
 
-            // Check session expiry — 30 days if "remember me", 1 day if explicitly unchecked.
+            // Check session expiry — SESSION_MAX_DAYS (180) if "remember me" was chosen,
+            // 30 days otherwise. Prefer the server-side rememberMe field (written on login,
+            // survives reinstall/app-data-clear/new device); fall back to the local
+            // AsyncStorage flag for docs written before that field existed.
             const lastLogin = safeToDate(data?.lastLoginAt);
             if (lastLogin && !withinGrace) {
-              const rememberMe = await AsyncStorage.getItem('@remember_me');
-              const maxDays = rememberMe === 'true' ? SESSION_MAX_DAYS : 30;
+              const localRememberMe = await AsyncStorage.getItem('@remember_me');
+              const rememberMe = typeof data?.rememberMe === 'boolean' ? data.rememberMe : localRememberMe === 'true';
+              const maxDays = rememberMe ? SESSION_MAX_DAYS : 30;
               const daysSinceLogin = (Date.now() - lastLogin.getTime()) / (1000 * 60 * 60 * 24);
               if (daysSinceLogin > maxDays) {
                 console.log('[useAuth] Session expired after', Math.floor(daysSinceLogin), 'days (max:', maxDays, ')');

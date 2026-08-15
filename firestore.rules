@@ -43,7 +43,7 @@ service cloud.firestore {
                   'fcmToken', 'fcmTokens', 'location', 'locationUpdatedAt', 'updatedAt',
                   'driverSettings', 'notificationSettings',
                   'lastOtpAt', 'lastLoginAt', 'lastTokenUpdate', 'autoCreated',
-                  'acceptedTermsAt', 'sessionToken',
+                  'acceptedTermsAt', 'sessionToken', 'rememberMe',
                   'kycDocumentURL', 'kycIdURL', 'kycStatus', 'platform',
                   'driverAvailable', 'driverPrefs',
                   'profilePhotoURL']);

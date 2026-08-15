@@ -24,6 +24,7 @@ import firestore from '@react-native-firebase/firestore';
 import { useAuth } from '../../hooks/useAuth';
 import { validateEmail } from '../../utils/validators';
 import { signInWithEmail, mapFirebaseAuthError } from '../../services/auth';
+import { recordError } from '../../services/analytics';
 
 const logo = require('../../assets/logo.png');
 const kalIcon = require('../../assets/kal-icon.png');
@@ -127,11 +128,31 @@ export function LoginScreen({ navigation }: Props): React.JSX.Element {
       const otpUpdate = cred.user.phoneNumber
         ? { lastOtpAt: firestore.FieldValue.serverTimestamp() }
         : { lastOtpAt: firestore.FieldValue.delete() };
-      await firestore().collection('users').doc(cred.user.uid).update({
+      const criticalUpdate = {
         lastLoginAt: firestore.FieldValue.serverTimestamp(),
         ...otpUpdate,
         sessionToken,
-      }).catch(() => {});
+        // Server-side copy of the remember-me choice — @remember_me in AsyncStorage
+        // is lost on reinstall/app-data-clear/new device, which silently collapsed
+        // everyone back to the 30-day session window regardless of their actual choice.
+        rememberMe,
+      };
+      try {
+        await firestore().collection('users').doc(cred.user.uid).update(criticalUpdate);
+      } catch (writeErr) {
+        // This write drives session-expiry and OTP-gate decisions — losing it silently
+        // leaves lastLoginAt/lastOtpAt stale, which can force the user back through OTP
+        // or log them out early on their very next session-expiry check. Retry once,
+        // then at least record it so a failure pattern is visible in Crashlytics.
+        try {
+          await firestore().collection('users').doc(cred.user.uid).update(criticalUpdate);
+        } catch (retryErr) {
+          recordError(
+            retryErr instanceof Error ? retryErr : new Error(String(retryErr)),
+            '[LoginScreen] lastLoginAt/lastOtpAt/sessionToken/rememberMe write failed after retry',
+          );
+        }
+      }
     } catch (err: unknown) {
       const firebaseError = err as { code?: string };
       if (firebaseError.code) {
