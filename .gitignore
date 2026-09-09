@@ -21,6 +21,7 @@ dist/
 **/ios/Pods/
 **/ios/build/
 **/ios/.xcode.env.local
+**/ios/**/xcuserdata/
 **/vendor/bundle/
 **/.gradle/
 **/android/app/build/
