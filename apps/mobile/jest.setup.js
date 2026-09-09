@@ -28,6 +28,34 @@ jest.mock('@react-native-firebase/firestore', () => {
   };
 });
 
+jest.mock('@react-native-firebase/functions', () => ({
+  __esModule: true,
+  default: () => ({
+    httpsCallable: jest.fn(() => jest.fn(() => Promise.resolve({ data: {} }))),
+  }),
+}));
+
+jest.mock('@react-native-firebase/analytics', () => ({
+  __esModule: true,
+  default: () => ({
+    logEvent: jest.fn(() => Promise.resolve()),
+    logScreenView: jest.fn(() => Promise.resolve()),
+    setUserId: jest.fn(() => Promise.resolve()),
+    setUserProperty: jest.fn(() => Promise.resolve()),
+  }),
+}));
+
+jest.mock('@react-native-firebase/crashlytics', () => ({
+  __esModule: true,
+  default: () => ({
+    log: jest.fn(),
+    recordError: jest.fn(),
+    setUserId: jest.fn(),
+    setAttribute: jest.fn(),
+    setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+  }),
+}));
+
 jest.mock('@react-native-firebase/storage', () => ({
   __esModule: true,
   default: () => ({

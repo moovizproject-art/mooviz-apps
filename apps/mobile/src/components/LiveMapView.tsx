@@ -77,12 +77,17 @@ export function LiveMapView({
     const unsubscribe = firestore()
       .collection('users')
       .doc(driverId)
-      .onSnapshot((snap) => {
-        const data = snap.data();
-        if (data?.location?.lat && data?.location?.lng) {
-          setDriverLocation({ lat: data.location.lat, lng: data.location.lng });
-        }
-      });
+      .onSnapshot(
+        (snap) => {
+          const data = snap.data();
+          if (data?.location?.lat && data?.location?.lng) {
+            setDriverLocation({ lat: data.location.lat, lng: data.location.lng });
+          }
+        },
+        (error) => {
+          console.warn('[LiveMapView] Driver location listener error:', error.message || error);
+        },
+      );
     return unsubscribe;
   }, [driverId, hideDriver]);
 

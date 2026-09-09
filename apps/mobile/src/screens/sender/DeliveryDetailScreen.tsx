@@ -164,9 +164,14 @@ export function DeliveryDetailScreen({ route, navigation }: Props): React.JSX.El
 
   useEffect(() => {
     if (!delivery?.driverId) return;
-    const unsub = firestore().doc(`users/${delivery.driverId}`).onSnapshot(snap => {
-      if (snap.exists) setDriverProfile({ id: snap.id, ...snap.data() });
-    });
+    const unsub = firestore().doc(`users/${delivery.driverId}`).onSnapshot(
+      snap => {
+        if (snap.exists) setDriverProfile({ id: snap.id, ...snap.data() });
+      },
+      error => {
+        console.warn('[SenderDeliveryDetail] Driver profile listener error:', error.message || error);
+      },
+    );
     return unsub;
   }, [delivery?.driverId]);
 

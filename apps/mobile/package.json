@@ -74,7 +74,7 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!(@react-native|react-native|@react-navigation|react-native-maps|react-native-reanimated|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|@react-native-firebase|ngeohash|@notifee|react-native-geolocation-service|react-native-image-picker|react-native-config|@react-native-community)/)"
+      "node_modules/(?!(\\.pnpm|@react-native|react-native|@react-navigation|react-native-maps|react-native-reanimated|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|@react-native-firebase|ngeohash|@notifee|react-native-geolocation-service|react-native-image-picker|react-native-config|@react-native-community)/)"
     ],
     "setupFiles": [
       "./jest.setup.js"

@@ -31,12 +31,18 @@ export function DriverApprovalCard({ driverId, deliveryId, onActionComplete }: D
 
   useEffect(() => {
     if (!driverId) return;
-    const unsub = firestore().doc(`users/${driverId}`).onSnapshot((snap) => {
-      if (snap.exists) {
-        setDriver({ id: snap.id, ...snap.data() });
-      }
-      setLoading(false);
-    });
+    const unsub = firestore().doc(`users/${driverId}`).onSnapshot(
+      (snap) => {
+        if (snap.exists) {
+          setDriver({ id: snap.id, ...snap.data() });
+        }
+        setLoading(false);
+      },
+      (error) => {
+        console.warn('[DriverApprovalCard] Driver listener error:', error.message || error);
+        setLoading(false);
+      },
+    );
     return () => unsub();
   }, [driverId]);
 

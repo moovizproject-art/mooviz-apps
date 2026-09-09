@@ -58,11 +58,19 @@ export function useChat(chatId: string): UseChatResult {
     const unsub = firestore()
       .collection('chats')
       .doc(chatId)
-      .onSnapshot((doc) => {
-        if (doc.exists) {
-          setIsClosed(doc.data()?.closed === true);
-        }
-      });
+      .onSnapshot(
+        (doc) => {
+          if (doc.exists) {
+            setIsClosed(doc.data()?.closed === true);
+          }
+        },
+        (error) => {
+          // Rules deny `get` when the chat doc is missing or the user is not a
+          // participant, so this fires in normal use. Without an explicit
+          // onError, RNFB would call the handler above as (null, error).
+          console.warn('[useChat] Chat doc listener error:', error.message || error);
+        },
+      );
     return unsub;
   }, [chatId]);
 
