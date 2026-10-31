@@ -151,8 +151,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['lastMessage', 'lastMessageAt', 'lastSenderId', 'lastReadBy', 'updatedAt']);
 
+      // Auto-generated ids never contain '_'. An id containing '_' is a per-driver chat
+      // and must be exactly <deliveryId>_<creatorUid> with the delivery's sender as the
+      // other participant — otherwise a predictable id could be squatted by someone else.
       allow create: if isAuthenticated()
-        && request.auth.uid in request.resource.data.participants;
+        && request.auth.uid in request.resource.data.participants
+        && (!chatId.matches('.*_.*')
+          || (request.resource.data.deliveryId is string
+            && chatId == request.resource.data.deliveryId + '_' + request.auth.uid
+            && request.resource.data.participants.size() == 2
+            && get(/databases/$(database)/documents/deliveries/$(request.resource.data.deliveryId)).data.senderId
+               in request.resource.data.participants));
 
       // Admins can read/write all chats
       allow read, create, update, delete: if isAdmin();

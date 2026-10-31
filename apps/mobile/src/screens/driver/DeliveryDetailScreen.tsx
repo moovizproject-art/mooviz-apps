@@ -462,7 +462,15 @@ const displayStatus = delivery.status === 'new' && activeInterestCount > 0 ? 'pe
         const chatRef = firestore().collection('chats').doc(`${delivery.id}_${currentUser.uid}`);
         // Readable even when missing (rules: resource == null) — no permission-denied.
         const existing = await chatRef.get();
-        if (!existing.exists) {
+        if (existing.exists) {
+          // Refuse a pre-existing chat that isn't exactly {sender, me} for this delivery.
+          const d = existing.data();
+          const p: string[] = d?.participants ?? [];
+          if (d?.deliveryId !== delivery.id || p.length !== 2
+            || !p.includes(delivery.senderId) || !p.includes(currentUser.uid)) {
+            throw new Error('chat-participants-mismatch');
+          }
+        } else {
           await chatRef.set({
             deliveryId: delivery.id,
             participants: [delivery.senderId, currentUser.uid],
