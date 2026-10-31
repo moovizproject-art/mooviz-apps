@@ -135,8 +135,11 @@ service cloud.firestore {
     // ───────────────────────────────────────────────
     match /chats/{chatId} {
       // Single doc read/write: user must be a participant
+      // `resource == null` lets a participant-to-be read a not-yet-created chat as
+      // "doesn't exist" instead of permission-denied. Reveals only existence of an
+      // unguessable id; contents stay participant-only.
       allow get: if isAuthenticated()
-        && request.auth.uid in resource.data.participants;
+        && (resource == null || request.auth.uid in resource.data.participants);
 
       // Collection list: only when queried with array-contains for own UID
       allow list: if isAuthenticated()

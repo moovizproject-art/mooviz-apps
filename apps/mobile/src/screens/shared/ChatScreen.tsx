@@ -52,7 +52,7 @@ export function ChatScreen(): React.JSX.Element {
   const { colors } = useTheme();
   const { t } = useI18n();
   const { currentUser } = useAuth();
-  const { messages, sendMessage, sendImage, isClosed } = useChat(chatId);
+  const { messages, sendMessage, sendImage, isClosed, error: chatError, retry: retryChat } = useChat(chatId);
   const { threads, isLoading: threadsLoading } = useChatList(chatId ? undefined : currentUser?.uid);
   const drawer = useSettingsDrawer();
 
@@ -373,6 +373,23 @@ export function ChatScreen(): React.JSX.Element {
           />
         )}
         <SettingsDrawer visible={drawer.visible} onClose={drawer.close} animValue={drawer.animValue} />
+      </View>
+    );
+  }
+
+  // ─── Chat unavailable (permission-denied / network): friendly fallback, never throw ───
+  if (chatError) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.background }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+          {t('chat.unavailable')}
+        </Text>
+        <TouchableOpacity onPress={retryChat} style={{ paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8, backgroundColor: colors.primary }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>{t('errorBoundary.retry')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 12 }}>
+          <Text style={{ color: colors.textSecondary }}>{t('common.back')}</Text>
+        </TouchableOpacity>
       </View>
     );
   }

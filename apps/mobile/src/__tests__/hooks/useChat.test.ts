@@ -23,6 +23,14 @@ const mockListeners: { chatDoc: unknown[][]; messages: unknown[][] } = {
   messages: [],
 };
 
+// Signed-in user: useChat refuses to subscribe before auth is ready.
+let mockCurrentUser: { uid: string } | null = { uid: 'u1' };
+jest.mock('@react-native-firebase/auth', () => ({
+  __esModule: true,
+  default: () => ({ get currentUser() { return mockCurrentUser; } }),
+}));
+jest.mock('../../services/analytics', () => ({ recordError: jest.fn() }));
+
 jest.mock('@react-native-firebase/firestore', () => {
   const messagesQuery = {
     orderBy: jest.fn(() => messagesQuery),
@@ -128,5 +136,26 @@ describe('useChat listener error handling', () => {
     });
 
     expect(result.current.isClosed).toBe(true);
+  });
+
+  it('exposes an error state on listener failure and re-subscribes on retry', () => {
+    const { result } = renderHook(() => useChat('chat-1'));
+    act(() => {
+      emitListenerError(mockListeners.chatDoc[0], Object.assign(new Error('denied'), { code: 'firestore/permission-denied' }));
+    });
+    expect(result.current.error).toBe('firestore/permission-denied');
+
+    const before = mockListeners.chatDoc.length;
+    act(() => result.current.retry());
+    expect(result.current.error).toBeNull();
+    expect(mockListeners.chatDoc.length).toBe(before + 1);
+  });
+
+  it('does not subscribe before auth().currentUser exists', () => {
+    mockCurrentUser = null;
+    renderHook(() => useChat('chat-1'));
+    expect(mockListeners.chatDoc).toHaveLength(0);
+    expect(mockListeners.messages).toHaveLength(0);
+    mockCurrentUser = { uid: 'u1' };
   });
 });

@@ -85,3 +85,4 @@ GoogleService-Info.plist
 
 # Local git worktrees (superpowers subagent-driven-development)
 .worktrees/
+apps/mobile/sourcemaps/

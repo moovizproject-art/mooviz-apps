@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import firestore from '@react-native-firebase/firestore';
+import auth from '@react-native-firebase/auth';
+
+import { recordError } from '../services/analytics';
 
 import { uploadImage } from '../services/storage';
 
@@ -37,6 +40,9 @@ interface UseChatResult {
   messages: ChatMessage[];
   isLoading: boolean;
   isClosed: boolean;
+  /** Set when a listener fails (permission-denied, network). Cleared by retry(). */
+  error: string | null;
+  retry: () => void;
   sendMessage: (input: SendMessageInput) => Promise<void>;
   sendImage: (input: SendImageInput) => Promise<void>;
   markAsRead: (messageIds: string[]) => Promise<void>;
@@ -51,10 +57,27 @@ export function useChat(chatId: string): UseChatResult {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isClosed, setIsClosed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<number>(0);
+  const retry = useCallback(() => {
+    setError(null);
+    setIsLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  const reportListenerError = useCallback((where: string, err: { code?: string; message?: string }) => {
+    // Context is ids/paths only — no PII (GDPR logging rule).
+    recordError(
+      new Error(`[useChat] ${where} ${err?.code || 'unknown'}`),
+      `chatId=${chatId} uid=${auth().currentUser?.uid ?? 'none'} path=chats/${chatId}`,
+    );
+    setError(err?.code || 'unknown');
+  }, [chatId]);
 
   // Listen to chat document for closed status
   useEffect(() => {
-    if (!chatId) return;
+    // Never subscribe before auth is ready and chatId is known.
+    if (!chatId || !auth().currentUser) return;
     const unsub = firestore()
       .collection('chats')
       .doc(chatId)
@@ -69,15 +92,16 @@ export function useChat(chatId: string): UseChatResult {
           // participant, so this fires in normal use. Without an explicit
           // onError, RNFB would call the handler above as (null, error).
           console.warn('[useChat] Chat doc listener error:', error.message || error);
+          reportListenerError('chatDoc', error);
         },
       );
     return unsub;
-  }, [chatId]);
+  }, [chatId, attempt, reportListenerError]);
 
   // Real-time listener for chat messages
   // מאזין בזמן אמת להודעות צ׳אט
   useEffect(() => {
-    if (!chatId) {
+    if (!chatId || !auth().currentUser) {
       setMessages([]);
       setIsLoading(false);
       return;
@@ -111,11 +135,12 @@ export function useChat(chatId: string): UseChatResult {
           console.warn('[useChat] Listener error:', error.message || error);
           setMessages([]);
           setIsLoading(false);
+          reportListenerError('messages', error);
         },
       );
 
     return unsubscribe;
-  }, [chatId]);
+  }, [chatId, attempt, reportListenerError]);
 
   const sendMessage = useCallback(
     async (input: SendMessageInput): Promise<void> => {
@@ -216,5 +241,5 @@ export function useChat(chatId: string): UseChatResult {
     [chatId],
   );
 
-  return { messages, isLoading, isClosed, sendMessage, sendImage, markAsRead };
+  return { messages, isLoading, isClosed, error, retry, sendMessage, sendImage, markAsRead };
 }

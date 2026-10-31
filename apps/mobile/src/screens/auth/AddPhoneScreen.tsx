@@ -58,15 +58,8 @@ export function AddPhoneScreen({ navigation, route }: Props): React.JSX.Element 
       if (savedPhone && validatePhone(savedPhone)) {
         autoSentRef.current = true;
         setPhone(savedPhone);
-        // Auto-send OTP so user doesn't have to enter phone again
-        setIsLoading(true);
-        sendPhoneOTP(savedPhone).then((verificationId) => {
-          navigation.navigate('PhoneOTP', { phoneNumber: savedPhone, verificationId, mode: 'addPhone' as const });
-          // Reset loading so phone field is editable if user navigates back to fix a typo
-          setIsLoading(false);
-        }).catch(() => {
-          setIsLoading(false);
-        });
+        // Prefill only — the SMS is sent on explicit tap (auto-send re-fired on every
+        // remount and drove auth/too-many-requests).
       }
     }).catch(() => {});
   }, [navigation]);

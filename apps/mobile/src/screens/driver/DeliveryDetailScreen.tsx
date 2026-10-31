@@ -452,23 +452,27 @@ export function DeliveryDetailScreen({ route, navigation }: Props): React.JSX.El
 const displayStatus = delivery.status === 'new' && activeInterestCount > 0 ? 'pending' : delivery.status;
 
   const handleDriverChat = async () => {
-    let chatIdToUse = delivery.chatId;
+    // delivery.chatId belongs to the assigned driver's chat (created by confirmDriver).
+    // Any other driver is NOT in its participants, so opening it is permission-denied.
+    // Everyone else gets a deterministic per-driver chat; deliveries.chatId is never
+    // written from a driver client (firestore.rules allowedDriverDeliveryFields).
+    let chatIdToUse = isMyJob ? delivery.chatId : undefined;
     if (!chatIdToUse && delivery.senderId && currentUser?.uid) {
       try {
-        const chatRef = firestore().collection('chats').doc();
-        await chatRef.set({
-          deliveryId: delivery.id,
-          participants: [delivery.senderId, currentUser.uid],
-          lastMessage: '',
-          lastMessageAt: firestore.FieldValue.serverTimestamp(),
-          lastSenderId: '',
-          createdAt: firestore.FieldValue.serverTimestamp(),
-          closed: false,
-        });
-        await firestore().collection('deliveries').doc(delivery.id).update({
-          chatId: chatRef.id,
-          updatedAt: firestore.FieldValue.serverTimestamp(),
-        });
+        const chatRef = firestore().collection('chats').doc(`${delivery.id}_${currentUser.uid}`);
+        // Readable even when missing (rules: resource == null) — no permission-denied.
+        const existing = await chatRef.get();
+        if (!existing.exists) {
+          await chatRef.set({
+            deliveryId: delivery.id,
+            participants: [delivery.senderId, currentUser.uid],
+            lastMessage: '',
+            lastMessageAt: firestore.FieldValue.serverTimestamp(),
+            lastSenderId: '',
+            createdAt: firestore.FieldValue.serverTimestamp(),
+            closed: false,
+          });
+        }
         chatIdToUse = chatRef.id;
       } catch {
         carAlert.show('error', '', t('delivery.chatCreationError'));

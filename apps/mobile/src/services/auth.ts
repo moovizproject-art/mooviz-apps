@@ -166,8 +166,32 @@ export async function sendPasswordReset(email: string): Promise<void> {
  * Note: On some RN Firebase versions, verifyPhoneNumber may return a PhoneAuthState
  * object instead of a plain string. If that happens, extract .verificationId from the result.
  */
+const SEND_COOLDOWN_MS = 60_000;
+let sendInFlight = false;
+const lastSentAt: Record<string, number> = {};
+
 export async function sendPhoneOTP(phone: string): Promise<string> {
   const normalized = normalizePhoneNumber(phone);
+
+  // Guard: concurrent verifyPhoneNumber calls cause auth/too-many-requests and the
+  // native EXC_BAD_ACCESS in AuthAppCredentialManager. One call at a time, 60s per number.
+  if (sendInFlight) {
+    throw Object.assign(new Error('OTP request already in progress'), { code: 'auth/request-in-flight' });
+  }
+  const wait = SEND_COOLDOWN_MS - (Date.now() - (lastSentAt[normalized] ?? 0));
+  if (wait > 0) {
+    throw Object.assign(new Error('OTP resend cooldown'), { code: 'auth/resend-cooldown' });
+  }
+  sendInFlight = true;
+  lastSentAt[normalized] = Date.now();
+  try {
+    return await sendPhoneOTPUnguarded(normalized);
+  } finally {
+    sendInFlight = false;
+  }
+}
+
+async function sendPhoneOTPUnguarded(normalized: string): Promise<string> {
   console.log('[sendPhoneOTP] Sending to:', normalized);
 
   // Set Hebrew so reCAPTCHA fallback (if triggered) renders in Hebrew
@@ -367,6 +391,9 @@ export function mapFirebaseAuthError(code: string): string {
     'auth/wrong-password': 'סיסמה שגויה. ניתן לאפס סיסמה בלחיצה על "שכחתי סיסמה".',
     'auth/invalid-credential': 'אימייל או סיסמה שגויים. אם עדיין לא נרשמת — לחץ על הירשם.',
     'auth/too-many-requests': 'יותר מדי ניסיונות. אנא המתן 15 דקות ונסה שוב.',
+    'auth/quota-exceeded': 'חרגנו ממכסת ה-SMS כרגע. אנא נסה שוב מאוחר יותר.',
+    'auth/request-in-flight': 'הקוד כבר בדרך, אנא המתן רגע.',
+    'auth/resend-cooldown': 'ניתן לבקש קוד חדש רק לאחר דקה.',
     'auth/invalid-verification-code': 'קוד אימות שגוי',
     'auth/invalid-verification-id': 'מזהה אימות לא תקין',
     'auth/credential-already-in-use': 'מספר הטלפון הזה כבר משויך לחשבון אחר. אם זה המספר שלך, התחבר עם החשבון הקיים.',

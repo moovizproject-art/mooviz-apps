@@ -603,6 +603,7 @@ export const strings = {
   // ── Chat ──
   chat: {
     selectChat: { he: 'בחר שיחה', en: 'Select a chat' } as LocaleStrings,
+    unavailable: { he: 'הצ׳אט אינו זמין כרגע', en: 'Chat not available' } as LocaleStrings,
     selectChatHint: { he: 'לחצו על כפתור הצ׳אט ממסך המשלוח', en: 'Tap the chat button from the delivery screen' } as LocaleStrings,
     startConversation: { he: 'התחל שיחה עם {name}', en: 'Start a conversation with {name}' } as LocaleStrings,
     messagePlaceholder: { he: 'כתוב הודעה...', en: 'Write a message...' } as LocaleStrings,
