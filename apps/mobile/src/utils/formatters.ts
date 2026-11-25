@@ -157,3 +157,20 @@ export function formatPhoneNumber(phone: string): string {
 
   return phone;
 }
+
+/**
+ * Compact count for badges, max 4 chars: 999, 1k, 1.1k, 10k, 999k, 1M.
+ * Truncates (never rounds up) so 1999 -> "1.9k", not "2k".
+ */
+export function formatCompactCount(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0';
+  const trunc = (v: number, unit: string): string => {
+    const t = Math.floor(v * 10) / 10;
+    return `${t % 1 === 0 ? t.toFixed(0) : t.toFixed(1)}${unit}`;
+  };
+  if (n < 1000) return String(Math.floor(n));
+  if (n < 10000) return trunc(n / 1000, 'k');
+  if (n < 1000000) return `${Math.floor(n / 1000)}k`;
+  if (n < 10000000) return trunc(n / 1000000, 'M');
+  return `${Math.min(Math.floor(n / 1000000), 999)}M`;
+}

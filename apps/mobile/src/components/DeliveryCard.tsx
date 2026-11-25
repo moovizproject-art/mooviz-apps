@@ -17,7 +17,7 @@ import { BRAND, BORDER_RADIUS, SPACING } from '../constants/design';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/I18nContext';
 import { StatusIndicator } from './StatusIndicator';
-import { formatCurrency, formatDate } from '../utils/formatters';
+import { formatCurrency, formatDate, formatCompactCount } from '../utils/formatters';
 
 const SIZE_ICONS: Record<string, string> = {
   small: '✉️',
@@ -58,6 +58,8 @@ interface DeliveryData {
   driverName?: string;
   driverVehicleType?: string;
   interestedDrivers?: { uid: string; status?: string }[];
+  /** Driver uids that received the new-listing push (set by onDeliveryCreated / notifyExpansion). */
+  notifiedDrivers?: string[];
   ratedBySender?: boolean;
   ratedByDriver?: boolean;
   senderRatingGiven?: RatingSummary;
@@ -72,7 +74,7 @@ interface DeliveryCardProps {
   distanceLabel?: string;
   /** Show bold border for unread/new notifications */
   isUnread?: boolean;
-  /** Show interested driver count badge — sender only, never show to drivers */
+  /** Show interested + notified driver count badges (client asked for them on all cards) */
   showDriverCount?: boolean;
   /** Current viewer's uid — when set and viewer is in interestedDrivers, shows "waiting for sender" label */
   viewerUserId?: string;
@@ -93,7 +95,7 @@ export const DeliveryCard = React.memo(function DeliveryCard({
   showDistance = false,
   distanceLabel,
   isUnread = false,
-  showDriverCount = false,
+  showDriverCount = true,
   viewerUserId,
 }: DeliveryCardProps): React.JSX.Element {
   const { colors } = useTheme();
@@ -204,6 +206,7 @@ export const DeliveryCard = React.memo(function DeliveryCard({
                 // Count badge — only shown when caller passes showDriverCount
                 const drivers = showDriverCount ? activeDrivers : [];
                 const hasDrivers = drivers.length > 0;
+                const notifiedCount = Array.isArray(delivery.notifiedDrivers) ? delivery.notifiedDrivers.length : undefined;
                 const isWaiting = delivery.status === 'pending' || delivery.status === 'new';
                 // Driver expressed interest: show "waiting for sender" label on their feed card
                 const viewerIsInterested = !!viewerUserId &&
@@ -230,7 +233,12 @@ export const DeliveryCard = React.memo(function DeliveryCard({
                     {hasDrivers && (
                       <View style={[styles.driverCountBadge, { backgroundColor: colors.primary + '15' }]}>
                         <Image source={carIcon} style={styles.carIcon} />
-                        <Text style={[styles.driverCountText, { color: colors.primary }]}>{drivers.length}</Text>
+                        <Text style={[styles.driverCountText, { color: colors.primary }]}>{formatCompactCount(drivers.length)}</Text>
+                      </View>
+                    )}
+                    {showDriverCount && isWaiting && notifiedCount !== undefined && (
+                      <View style={[styles.driverCountBadge, { backgroundColor: colors.primary + '15' }]}>
+                        <Text style={[styles.driverCountText, { color: colors.primary }]}>{`📣 ${formatCompactCount(notifiedCount)}`}</Text>
                       </View>
                     )}
                   </>
