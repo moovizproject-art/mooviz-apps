@@ -91,6 +91,20 @@ describe("confirmPhoneVerified", () => {
     expect(mockDocUpdate).not.toHaveBeenCalled();
   });
 
+  test("matches a local-format profile phone (05…) against the E.164 token phone", async () => {
+    mockDocGet.mockResolvedValueOnce({ exists: true, data: () => ({ phone: "050-123-4567" }) });
+    const result = await callFunction(confirmPhoneVerified, {
+      auth: { uid: "user-1", token: { phone_number: "+972501234567" } },
+      data: {},
+    });
+    expect(result).toEqual({ success: true });
+    expect(mockDocUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phoneVerification: expect.objectContaining({ status: "verified" }),
+      })
+    );
+  });
+
   test("writes verified status when token phone matches profile phone", async () => {
     mockDocGet.mockResolvedValueOnce({ exists: true, data: () => ({ phone: "+972501234567" }) });
     const result = await callFunction(confirmPhoneVerified, {

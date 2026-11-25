@@ -8,7 +8,6 @@
  * - Terminal statuses block all transitions
  * - assertIsSender / assertIsDriver identity checks
  * - assertUserRole with dual-mode drivers and admin override
- * - assertPhoneVerified entry-point gate
  * - assertUserActive and assertDriverApproved
  */
 
@@ -24,7 +23,6 @@ import {
   assertIsSender,
   assertIsDriver,
   assertUserRole,
-  assertPhoneVerified,
   assertUserActive,
   assertDriverApproved,
 } from "../validators/statusValidator";
@@ -362,7 +360,7 @@ describe("assertUserRole", () => {
     expect(result).toBeTruthy();
   });
 
-  test("does NOT block a skipped-phone-verification user (gate lives in assertPhoneVerified)", async () => {
+  test("does NOT block a skipped-phone-verification user (skipped users get full sender access)", async () => {
     const db = mockFirestore({
       role: "sender",
       activeMode: "client",
@@ -370,39 +368,6 @@ describe("assertUserRole", () => {
     });
     const result = await assertUserRole(db, "user-1", "sender");
     expect(result).toBeTruthy();
-  });
-});
-
-// ===========================
-// assertPhoneVerified
-// ===========================
-describe("assertPhoneVerified", () => {
-  test("throws failed-precondition when phoneVerification is skipped", () => {
-    expect(() =>
-      assertPhoneVerified({ phoneVerification: { status: "skipped" } })
-    ).toThrow(HttpsError);
-    try {
-      assertPhoneVerified({ phoneVerification: { status: "skipped" } });
-    } catch (err: any) {
-      expect(err.code).toBe("failed-precondition");
-      expect(err.details).toEqual({ reason: "phone_unverified" });
-    }
-  });
-
-  test("allows access when phoneVerification is verified", () => {
-    expect(() =>
-      assertPhoneVerified({ phoneVerification: { status: "verified" } })
-    ).not.toThrow();
-  });
-
-  test("allows access when phoneVerification is admin_cleared", () => {
-    expect(() =>
-      assertPhoneVerified({ phoneVerification: { status: "admin_cleared" } })
-    ).not.toThrow();
-  });
-
-  test("allows access when phoneVerification field is entirely absent (grandfathered)", () => {
-    expect(() => assertPhoneVerified({ role: "sender" })).not.toThrow();
   });
 });
 

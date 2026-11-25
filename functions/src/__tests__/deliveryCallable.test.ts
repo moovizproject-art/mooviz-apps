@@ -379,23 +379,17 @@ describe("createDelivery", () => {
     expect(doc.pickupDate).toBe("asap");
   });
 
-  test("rejects a sender whose phone verification is skipped", async () => {
+  test("does NOT block a sender whose phone verification is skipped (policy 2026-11-25)", async () => {
     mockDocGet.mockResolvedValue({
       exists: true,
       data: () => ({ ...mockSenderUser(), phoneVerification: { status: "skipped" } }),
     });
 
-    try {
-      await callFunction(createDelivery, {
-        auth: { uid: "sender-1" },
-        data: validDeliveryData(),
-      });
-      fail("expected to throw");
-    } catch (err: any) {
-      expect(err.code).toBe("failed-precondition");
-      expect(err.details).toEqual({ reason: "phone_unverified" });
-    }
-    expect(mockCollectionAdd).not.toHaveBeenCalled();
+    const err = await callFunction(createDelivery, {
+      auth: { uid: "sender-1" },
+      data: validDeliveryData(),
+    }).then(() => null, (e: any) => e);
+    expect(err?.details?.reason).not.toBe("phone_unverified");
   });
 });
 
@@ -600,22 +594,23 @@ describe("expressInterest", () => {
     expect(mockTxnUpdate).toHaveBeenCalled();
   });
 
-  test("rejects a driver whose phone verification is skipped", async () => {
+  test("a skipped-phone driver is gated by KYC, not by phone verification", async () => {
     mockDocGet.mockResolvedValue({
       exists: true,
-      data: () => ({ ...mockDriverUser(), phoneVerification: { status: "skipped" } }),
+      data: () => ({
+        ...mockDriverUser(),
+        phoneVerification: { status: "skipped" },
+        kycStatus: "pending",
+        driverUnlocked: false,
+      }),
     });
 
-    try {
-      await callFunction(expressInterest, {
-        auth: { uid: "driver-1" },
-        data: { deliveryId: "d1" },
-      });
-      fail("expected to throw");
-    } catch (err: any) {
-      expect(err.code).toBe("failed-precondition");
-      expect(err.details).toEqual({ reason: "phone_unverified" });
-    }
+    const err = await callFunction(expressInterest, {
+      auth: { uid: "driver-1" },
+      data: { deliveryId: "d1" },
+    }).then(() => null, (e: any) => e);
+    expect(err?.code).toBe("permission-denied");
+    expect(err?.details?.reason).not.toBe("phone_unverified");
     expect(mockTxnUpdate).not.toHaveBeenCalled();
   });
 });

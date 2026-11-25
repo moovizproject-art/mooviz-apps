@@ -17,7 +17,7 @@
     "test:rules": "jest --forceExit --testPathIgnorePatterns='/node_modules/' --testPathPattern='firestoreRules' --detectOpenHandles"
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "dependencies": {
     "@google-cloud/logging": "^11.2.1",

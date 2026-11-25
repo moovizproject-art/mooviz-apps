@@ -12,7 +12,6 @@ import {
   assertIsSender,
   assertIsDriver,
   assertUserRole,
-  assertPhoneVerified,
   assertDriverApproved,
 } from "../validators/statusValidator";
 import { sendDeliveryNotification, sendPushNotification } from "../services/notificationService";
@@ -137,7 +136,6 @@ export const createDelivery = onCall(async (request) => {
 
   logger.info("createDelivery: starting", { uid });
   const senderData = await assertUserRole(db, uid, "sender");
-  assertPhoneVerified(senderData);
 
   const d = request.data;
 
@@ -564,7 +562,6 @@ export const expressInterest = onCall(async (request) => {
   if (!uid) throw new HttpsError("unauthenticated", "Authentication required");
 
   const driverData = await assertUserRole(db, uid, "driver");
-  assertPhoneVerified(driverData);
   await assertDriverApproved(db, uid);
   const { deliveryId } = request.data;
   if (!deliveryId) throw new HttpsError("invalid-argument", "deliveryId is required");
@@ -747,7 +744,12 @@ export const confirmSelection = onCall(async (request) => {
     let chatIdToUse: string;
     if (freshData.chatId) {
       chatIdToUse = freshData.chatId;
-      txn.update(db.collection("chats").doc(freshData.chatId), { closed: false });
+      // Re-bind participants to the newly assigned driver — the previous driver
+      // (who cancelled) must lose access, and the new one must gain it.
+      txn.update(db.collection("chats").doc(freshData.chatId), {
+        closed: false,
+        participants: [freshData.senderId, uid],
+      });
     } else {
       const chatRef = db.collection("chats").doc();
       chatIdToUse = chatRef.id;
@@ -1054,7 +1056,12 @@ export const approveDriver = onCall(async (request) => {
   if (delivery.chatId) {
     // Reopen existing chat (delivery previously had one — e.g. after driver cancel/revert)
     chatId = delivery.chatId;
-    await db.collection("chats").doc(chatId).update({ closed: false });
+    // Re-bind participants to the driver being approved now — a reused chat may
+    // still list a previous driver who cancelled, leaving this one permission-denied.
+    await db.collection("chats").doc(chatId).update({
+      closed: false,
+      participants: [uid, delivery.driverId],
+    });
   } else {
     // Create new chat room between sender and driver
     const chatRef = db.collection("chats").doc();

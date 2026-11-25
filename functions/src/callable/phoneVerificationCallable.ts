@@ -5,6 +5,20 @@ import { logger } from "../utils/logger";
 const db = admin.firestore();
 
 /**
+ * Normalize an Israeli phone to E.164 for comparison. Profiles are stored in both
+ * "050-123-4567" and "+972501234567" forms; the auth token is always E.164.
+ */
+function toE164IL(phone: string | undefined): string {
+  if (!phone) return "";
+  const hasPlus = phone.trim().startsWith("+");
+  const digits = phone.replace(/\D/g, "");
+  if (hasPlus) return `+${digits}`;
+  if (digits.startsWith("972")) return `+${digits}`;
+  if (digits.startsWith("0")) return `+972${digits.slice(1)}`;
+  return `+${digits}`;
+}
+
+/**
  * Confirm phone verification server-side using the Firebase Auth ID token's
  * phone_number claim — set only after real SMS verification, unforgeable by
  * the client. Called by the mobile app right after phone linking succeeds.
@@ -27,7 +41,7 @@ export const confirmPhoneVerified = onCall(async (request) => {
   }
 
   const userPhone = userDoc.data()?.phone;
-  if (userPhone !== tokenPhone) {
+  if (toE164IL(userPhone) !== toE164IL(tokenPhone)) {
     logger.warn("confirmPhoneVerified: token phone does not match profile phone", { uid });
     throw new HttpsError("failed-precondition", "Verified phone does not match profile phone");
   }
