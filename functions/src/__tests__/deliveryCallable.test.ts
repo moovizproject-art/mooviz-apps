@@ -864,6 +864,54 @@ describe("confirmSelection", () => {
     expect(updateCall.driverId).toBe("driver-1");
     expect(updateCall.selectedDriverId).toBeNull();
   });
+
+  // Security: a chat from a PREVIOUS driver must never be re-bound to the new one
+  // (it would expose the sender's earlier conversation). Close it, create a new chat.
+  function setupWithExistingChat(chatParticipants: string[]) {
+    const deliveryDoc = makeDeliveryDoc({
+      status: "awaiting_confirm",
+      senderId: "sender-1",
+      selectedDriverId: "driver-1",
+      selectionExpiresAt: futureExpiry,
+      chatId: "old-chat",
+      interestedDrivers: [{ uid: "driver-1", status: "selected", name: "D1" }],
+    });
+    mockDocGet.mockResolvedValue({ exists: true, data: () => deliveryDoc });
+    const chatRef = { path: "chats/old-chat" };
+    mockTxnGet
+      .mockResolvedValueOnce({ exists: true, data: () => deliveryDoc })
+      .mockResolvedValueOnce({
+        exists: true,
+        id: "old-chat",
+        ref: chatRef,
+        get: (k: string) => (k === "participants" ? chatParticipants : undefined),
+      });
+    return chatRef;
+  }
+
+  test("does not re-bind a previous driver's chat: closes it and creates a new one", async () => {
+    const oldChatRef = setupWithExistingChat(["sender-1", "previous-driver"]);
+
+    await callFunction(confirmSelection, { auth: { uid: "driver-1" }, data: { deliveryId: "d1" } });
+
+    const oldChatUpdates = mockTxnUpdate.mock.calls.filter((c: any[]) => c[0] === oldChatRef);
+    expect(oldChatUpdates).toEqual([[oldChatRef, { closed: true }]]);
+    const newChat = mockTxnSet.mock.calls.find((c: any[]) => c[1]?.participants);
+    expect(newChat?.[1].participants).toEqual(["sender-1", "driver-1"]);
+    const deliveryUpdate = mockTxnUpdate.mock.calls.find((c: any[]) => c[1]?.status === "waiting_for_pickup");
+    expect(deliveryUpdate?.[1].chatId).not.toBe("old-chat");
+  });
+
+  test("reopens the existing chat when the same driver is already a participant", async () => {
+    const oldChatRef = setupWithExistingChat(["sender-1", "driver-1"]);
+
+    await callFunction(confirmSelection, { auth: { uid: "driver-1" }, data: { deliveryId: "d1" } });
+
+    expect(mockTxnUpdate).toHaveBeenCalledWith(oldChatRef, { closed: false });
+    expect(mockTxnSet.mock.calls.find((c: any[]) => c[1]?.participants)).toBeUndefined();
+    const deliveryUpdate = mockTxnUpdate.mock.calls.find((c: any[]) => c[1]?.status === "waiting_for_pickup");
+    expect(deliveryUpdate?.[1].chatId).toBe("old-chat");
+  });
 });
 
 // ===========================

@@ -726,6 +726,10 @@ export const confirmSelection = onCall(async (request) => {
     const freshDoc = await txn.get(ref);
     const freshData = freshDoc.data()!;
     senderId = freshData.senderId;
+    // Transactions require reads before writes — read the existing chat (if any) now.
+    const existingChatSnap = freshData.chatId
+      ? await txn.get(db.collection("chats").doc(freshData.chatId))
+      : null;
 
     if (freshData.status !== "awaiting_confirm") throw new HttpsError("failed-precondition", "המשלוח חייב להיות בסטטוס ממתין לאישור");
     if (freshData.selectedDriverId !== uid) throw new HttpsError("permission-denied", "אתה לא הנהג שנבחר");
@@ -740,17 +744,16 @@ export const confirmSelection = onCall(async (request) => {
     const updatedInterested = interested.map((d: any) => d.uid === uid ? { ...d, status: "confirmed" } : d);
     const now = admin.firestore.Timestamp.now();
 
-    // Reuse existing chat if delivery previously had one (e.g. driver cancelled and restarted)
+    // Reuse the existing chat only if this driver is already in it (same driver
+    // re-confirming). A chat from a previous driver must NOT be re-bound — that would
+    // expose the sender's conversation with the previous driver. Close it and start fresh.
     let chatIdToUse: string;
-    if (freshData.chatId) {
-      chatIdToUse = freshData.chatId;
-      // Re-bind participants to the newly assigned driver — the previous driver
-      // (who cancelled) must lose access, and the new one must gain it.
-      txn.update(db.collection("chats").doc(freshData.chatId), {
-        closed: false,
-        participants: [freshData.senderId, uid],
-      });
+    const existingParticipants: string[] = existingChatSnap?.get("participants") || [];
+    if (existingChatSnap?.exists && existingParticipants.includes(uid)) {
+      chatIdToUse = existingChatSnap.id;
+      txn.update(existingChatSnap.ref, { closed: false });
     } else {
+      if (existingChatSnap?.exists) txn.update(existingChatSnap.ref, { closed: true });
       const chatRef = db.collection("chats").doc();
       chatIdToUse = chatRef.id;
       txn.set(chatRef, {
@@ -1053,16 +1056,18 @@ export const approveDriver = onCall(async (request) => {
   const now = admin.firestore.Timestamp.now();
   let chatId: string;
 
-  if (delivery.chatId) {
-    // Reopen existing chat (delivery previously had one — e.g. after driver cancel/revert)
-    chatId = delivery.chatId;
-    // Re-bind participants to the driver being approved now — a reused chat may
-    // still list a previous driver who cancelled, leaving this one permission-denied.
-    await db.collection("chats").doc(chatId).update({
-      closed: false,
-      participants: [uid, delivery.driverId],
-    });
+  // Reuse the existing chat only if the driver being approved is already in it.
+  // A chat from a previous driver is closed (left with its original participants)
+  // and a fresh one is created, so the new driver never sees that history.
+  const existingChatSnap = delivery.chatId
+    ? await db.collection("chats").doc(delivery.chatId).get()
+    : null;
+  const existingParticipants: string[] = existingChatSnap?.get("participants") || [];
+  if (existingChatSnap?.exists && existingParticipants.includes(delivery.driverId)) {
+    chatId = existingChatSnap.id;
+    await existingChatSnap.ref.update({ closed: false });
   } else {
+    if (existingChatSnap?.exists) await existingChatSnap.ref.update({ closed: true });
     // Create new chat room between sender and driver
     const chatRef = db.collection("chats").doc();
     chatId = chatRef.id;
