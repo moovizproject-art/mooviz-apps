@@ -867,7 +867,7 @@ describe("confirmSelection", () => {
 
   // Security: a chat from a PREVIOUS driver must never be re-bound to the new one
   // (it would expose the sender's earlier conversation). Close it, create a new chat.
-  function setupWithExistingChat(chatParticipants: string[]) {
+  function setupWithExistingChat(chatParticipants: string[], chatDeliveryId = "d1") {
     const deliveryDoc = makeDeliveryDoc({
       status: "awaiting_confirm",
       senderId: "sender-1",
@@ -884,7 +884,8 @@ describe("confirmSelection", () => {
         exists: true,
         id: "old-chat",
         ref: chatRef,
-        get: (k: string) => (k === "participants" ? chatParticipants : undefined),
+        get: (k: string) =>
+          k === "participants" ? chatParticipants : k === "deliveryId" ? chatDeliveryId : undefined,
       });
     return chatRef;
   }
@@ -911,6 +912,16 @@ describe("confirmSelection", () => {
     expect(mockTxnSet.mock.calls.find((c: any[]) => c[1]?.participants)).toBeUndefined();
     const deliveryUpdate = mockTxnUpdate.mock.calls.find((c: any[]) => c[1]?.status === "waiting_for_pickup");
     expect(deliveryUpdate?.[1].chatId).toBe("old-chat");
+  });
+
+  test("ignores a chatId pointing at another delivery's chat (sender-writable field)", async () => {
+    const foreignChatRef = setupWithExistingChat(["sender-1", "driver-1"], "other-delivery");
+
+    await callFunction(confirmSelection, { auth: { uid: "driver-1" }, data: { deliveryId: "d1" } });
+
+    expect(mockTxnUpdate.mock.calls.filter((c: any[]) => c[0] === foreignChatRef)).toEqual([]);
+    const newChat = mockTxnSet.mock.calls.find((c: any[]) => c[1]?.participants);
+    expect(newChat?.[1].participants).toEqual(["sender-1", "driver-1"]);
   });
 });
 

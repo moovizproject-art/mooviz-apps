@@ -749,11 +749,16 @@ export const confirmSelection = onCall(async (request) => {
     // expose the sender's conversation with the previous driver. Close it and start fresh.
     let chatIdToUse: string;
     const existingParticipants: string[] = existingChatSnap?.get("participants") || [];
-    if (existingChatSnap?.exists && existingParticipants.includes(uid)) {
+    // delivery.chatId is sender-writable — only trust a chat that really belongs to
+    // this delivery and its sender; otherwise ignore it (never reuse or close it).
+    const ownsChat = !!existingChatSnap?.exists
+      && existingChatSnap.get("deliveryId") === deliveryId
+      && existingParticipants.includes(freshData.senderId);
+    if (ownsChat && existingParticipants.includes(uid)) {
       chatIdToUse = existingChatSnap.id;
       txn.update(existingChatSnap.ref, { closed: false });
     } else {
-      if (existingChatSnap?.exists) txn.update(existingChatSnap.ref, { closed: true });
+      if (ownsChat) txn.update(existingChatSnap!.ref, { closed: true });
       const chatRef = db.collection("chats").doc();
       chatIdToUse = chatRef.id;
       txn.set(chatRef, {
@@ -1063,11 +1068,16 @@ export const approveDriver = onCall(async (request) => {
     ? await db.collection("chats").doc(delivery.chatId).get()
     : null;
   const existingParticipants: string[] = existingChatSnap?.get("participants") || [];
-  if (existingChatSnap?.exists && existingParticipants.includes(delivery.driverId)) {
+  // delivery.chatId is sender-writable — only trust a chat that really belongs to
+  // this delivery and its sender; otherwise ignore it (never reuse or close it).
+  const ownsChat = !!existingChatSnap?.exists
+    && existingChatSnap.get("deliveryId") === deliveryId
+    && existingParticipants.includes(delivery.senderId);
+  if (ownsChat && existingParticipants.includes(delivery.driverId)) {
     chatId = existingChatSnap.id;
     await existingChatSnap.ref.update({ closed: false });
   } else {
-    if (existingChatSnap?.exists) await existingChatSnap.ref.update({ closed: true });
+    if (ownsChat) await existingChatSnap!.ref.update({ closed: true });
     // Create new chat room between sender and driver
     const chatRef = db.collection("chats").doc();
     chatId = chatRef.id;
