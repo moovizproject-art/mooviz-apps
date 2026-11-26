@@ -5,7 +5,7 @@ import { logger } from "../utils/logger";
 const db = admin.firestore();
 
 /** How long a new user gets to complete SMS verification before being let in anyway. */
-export const AUTO_SKIP_AFTER_MINUTES = 10;
+export const AUTO_SKIP_AFTER_MINUTES = 5;
 /** Only look at recent signups — older unverified accounts are left to admins. */
 const LOOKBACK_DAYS = 7;
 
@@ -27,12 +27,12 @@ export function isAutoSkipEligible(
 
 /**
  * Israeli carriers silently drop some Firebase SMS, leaving new users stuck at OTP
- * until an admin clears them by hand. Every 5 minutes, mark recent signups that are
+ * until an admin clears them by hand. Every minute, mark recent signups that are
  * still unverified after AUTO_SKIP_AFTER_MINUTES as `skipped`, which the app already
  * treats as a bypass (RootNavigator bypassStatuses).
  */
 export const autoSkipPhoneVerification = onSchedule(
-  { schedule: "every 5 minutes", timeZone: "Asia/Jerusalem", retryCount: 1 },
+  { schedule: "every 1 minutes", timeZone: "Asia/Jerusalem", retryCount: 1 },
   async () => {
     const now = Date.now();
     const snap = await db
