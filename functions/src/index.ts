@@ -68,3 +68,4 @@ export { timeoutCleanup } from "./scheduled/timeoutCleanup";
 export { chatAutoClose } from "./scheduled/chatAutoClose";
 export { notifyExpansion } from "./scheduled/notifyExpansion";
 export { selectionTimeout } from "./scheduled/selectionTimeout";
+export { autoSkipPhoneVerification } from "./scheduled/autoSkipPhoneVerification";
