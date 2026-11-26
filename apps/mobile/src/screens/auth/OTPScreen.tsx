@@ -51,6 +51,7 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [resendTimer, setResendTimer] = useState<number>(RESEND_COOLDOWN_SECONDS);
   const [resendCount, setResendCount] = useState<number>(0);
+  const [sendFailed, setSendFailed] = useState<boolean>(false);
   const MAX_RESENDS = 5;
   const carAlert = useCarAlert();
 
@@ -102,9 +103,11 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
       setError(null);
       const vId = await sendPhoneOTP(phoneNumber);
       setVerificationId(vId);
+      setSendFailed(false);
       setResendTimer(RESEND_COOLDOWN_SECONDS);
       if (isResend) setResendCount((c) => c + 1);
     } catch (err: unknown) {
+      setSendFailed(true);
       const firebaseError = err as { code?: string; message?: string };
       if (firebaseError.code) {
         setError(mapFirebaseAuthError(firebaseError.code));
@@ -116,7 +119,10 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
     }
   }, [phoneNumber, t, resendCount]);
 
-  const showSkipOption = resendCount >= 1 && resendTimer <= (RESEND_COOLDOWN_SECONDS - 60);
+  // Israeli carriers silently drop some Firebase SMS. Offer skip 60s after the last
+  // send (no resend required), or right away if sending failed — users who had to
+  // wait for a successful resend + 60s gave up and asked an admin instead.
+  const showSkipOption = sendFailed || resendTimer <= (RESEND_COOLDOWN_SECONDS - 60);
 
   const handleSkipVerification = async (): Promise<void> => {
     try {
@@ -128,7 +134,7 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
       carAlert.show(
         'info',
         t('auth.phoneVerification'),
-        'ניתן להמשיך, אך תצטרך לאמת את הטלפון כדי לפרסם או לקבל משלוחים',
+        'ממשיכים בלי אימות טלפון — אפשר לאמת מאוחר יותר.',
       );
     } catch (err: unknown) {
       const firebaseError = err as { code?: string; message?: string };
@@ -142,7 +148,7 @@ export function OTPScreen({ route, navigation }: Props): React.JSX.Element {
     carAlert.show(
       'info',
       t('auth.phoneVerification'),
-      'להמשיך בלי אימות טלפון? לא תוכל לפרסם או לקבל משלוחים עד שנאמת אותך.',
+      'לא קיבלת SMS? אפשר להמשיך בלי אימות טלפון ולאמת מאוחר יותר.',
       [
         { text: 'ביטול', style: 'cancel', onPress: () => carAlert.dismiss() },
         { text: 'המשך בלי אימות', style: 'destructive', onPress: () => { carAlert.dismiss(); handleSkipVerification(); } },
