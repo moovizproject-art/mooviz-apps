@@ -294,7 +294,7 @@ let _prevFirebaseUid: string | undefined;
 
 /** Root navigator — switches between Auth, Verification, and App flows */
 export function RootNavigator(): React.JSX.Element {
-  const { currentUser, firebaseUser, isLoading, forceOtp } = useAuth();
+  const { currentUser, firebaseUser, isLoading, forceOtp, refreshUserDoc } = useAuth();
   useNotifications(); // Register FCM token & handle foreground/background notifications
   const { colors } = useTheme();
   const { t } = useI18n();
@@ -305,6 +305,29 @@ export function RootNavigator(): React.JSX.Element {
     _prevFirebaseUid = firebaseUser?.uid;
     _phoneVerifLocked = false;
   }
+
+  // While stuck at the phone gate without a linked phone, watch the user doc live:
+  // the server auto-skips users whose SMS never arrived (autoSkipPhoneVerification,
+  // ~5 min) and admins can clear them. Reload the profile as soon as that happens so
+  // the gate opens without the user having to restart the app.
+  const pendingPhoneUid = firebaseUser && !firebaseUser.phoneNumber
+    && !['skipped', 'admin_created', 'admin_cleared'].includes(currentUser?.phoneVerification?.status ?? '')
+    ? firebaseUser.uid
+    : null;
+  useEffect(() => {
+    if (!pendingPhoneUid) return;
+    const unsub = firestore().collection('users').doc(pendingPhoneUid).onSnapshot(
+      (snap) => {
+        const status = snap?.data()?.phoneVerification?.status;
+        if (status === 'skipped' || status === 'admin_cleared' || status === 'admin_created') {
+          refreshUserDoc().catch(() => {});
+        }
+      },
+      // Always pass onError — RNFB otherwise calls the success handler with (null, error).
+      (err) => console.warn('[RootNavigator] phone-gate listener error:', (err as { code?: string })?.code || err),
+    );
+    return unsub;
+  }, [pendingPhoneUid, refreshUserDoc]);
 
   // Safety timeout: if firebaseUser exists but currentUser never loads,
   // stop waiting after 8s so the user doesn't get stuck on a spinner forever.
